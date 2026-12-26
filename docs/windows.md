@@ -19,8 +19,9 @@ Supported: Windows 11 and Windows 10 22H2, 64-bit (x64). Windows 10 is best effo
 
 ## Get the installer
 
-Build it yourself (below), or run the CI workflow by hand in GitHub Actions (job **windows**). Open the run, scroll to **Artifacts** and download **krill-windows-installer**: a zip
-with `Krill_<version>_x64-setup.exe`.
+Download [Krill-Windows-App.exe](https://github.com/c77Xa7/krill/releases/latest/download/Krill-Windows-App.exe), the same file
+as `Krill_<version>_x64-setup.exe` on the [release page](https://github.com/c77Xa7/krill/releases/latest), or build it yourself
+(below).
 
 The installer is **not signed**. Windows SmartScreen therefore shows "Windows protected your PC"
 when you open it: choose **More info**, then **Run anyway**. Your browser may also call the

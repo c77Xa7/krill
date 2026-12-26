@@ -46,21 +46,14 @@ Throughout, `D:\Krill` is the folder holding Krill's settings, `D:\Music` the mu
 
 ## 3. Get Krill
 
-Krill's repository and images are private, so sign in to GitHub's container registry once with a
-personal access token (classic) that has only the `read:packages` scope:
-
-```powershell
-docker login ghcr.io -u <your GitHub user>
-```
-
-Make the folder and put two files from the repository (or the release) in it:
-`docker-compose.yml` and `.env.example`.
+Make the folder and put the server's files in it: download
+[Krill-Server.zip](https://github.com/c77Xa7/krill/releases/latest/download/Krill-Server.zip) and extract it to
+`D:\Krill`, or in PowerShell:
 
 ```powershell
 mkdir D:\Krill; cd D:\Krill
-gh api repos/c77Xa7/krill/contents/docker-compose.yml -H "Accept: application/vnd.github.raw" > docker-compose.yml
-gh api repos/c77Xa7/krill/contents/.env.example -H "Accept: application/vnd.github.raw" > .env.example
-copy .env.example .env
+Invoke-WebRequest https://github.com/c77Xa7/krill/releases/latest/download/Krill-Server.zip -OutFile Krill-Server.zip
+Expand-Archive Krill-Server.zip .
 ```
 
 (Or clone the repository and use its root folder; `docker compose build` then builds the image
@@ -68,8 +61,7 @@ locally instead of pulling it.)
 
 ## 4. Set it up
 
-**The easy way.** Also copy `setup.ps1` and `Setup Krill.cmd` from the repository into `D:\Krill` (leave out
-`copy .env.example .env` above), and double-click **Setup Krill.cmd**. It starts Docker Desktop if needed, asks for
+**The easy way.** Double-click **Setup Krill.cmd** in `D:\Krill`. It starts Docker Desktop if needed, asks for
 the music and backup folders, writes `.env` with random secrets and your time zone, downloads and starts Krill,
 shows the setup code and opens the browser. Go on with step 6. To choose without being asked:
 
@@ -81,9 +73,7 @@ Run it again at any time to start or update Krill: it never changes an existing 
 when a folder is on the network (use step 13), the port is taken, or Docker already has a Krill database whose
 `.env` is not in this folder.
 
-**By hand.** Fill in `.env`:
-
-Open `D:\Krill\.env` in Notepad. Never commit or share it.
+**By hand.** Copy `.env.example` to `.env` and fill it in: open `D:\Krill\.env` in Notepad. Never commit or share it.
 
 | Setting | What to put |
 |---|---|
@@ -168,7 +158,9 @@ repository.
 
 ## 10. PC: Krill for Windows or Linux
 
-Copy `Krill_<version>_x64-setup.exe` into `/data/downloads`
+Download the [Windows app](https://github.com/c77Xa7/krill/releases/latest/download/Krill-Windows-App.exe) on the PC and
+run it. To offer it from your own server, with update notices in the app, copy `Krill_<version>_x64-setup.exe` from the
+[release page](https://github.com/c77Xa7/krill/releases/latest) into `/data/downloads`
 (`docker compose cp <file> api:/data/downloads/`; if needed, create the folder first with
 `docker compose exec api mkdir -p /data/downloads`), open `/download` on the
 PC and run the installer (it asks for administrator rights). It is unsigned, so SmartScreen

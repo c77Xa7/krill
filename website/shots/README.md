@@ -13,6 +13,7 @@ node website/shots/seed.mjs                                 # profile, ratings, 
 node website/shots/capture.mjs [name...]                    # raw shots in out/raw; no name means all of them
 node website/shots/spectrogram.mjs                         # the two small spectrograms (needs ffmpeg)
 server/.venv/Scripts/python website/shots/publish.py        # crop and resize into website/public/img
+node website/shots/readme.mjs                              # the README's pictures, into docs/readme (needs ffmpeg)
 ```
 
 Check the site after any change to it (start `website` first, port 5190). It fails on a console error, a request to
