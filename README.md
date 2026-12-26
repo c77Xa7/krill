@@ -23,7 +23,7 @@ does it. Your tags, folders and layout under your control, the way MusicBee does
 one library that you can listen to anywhere, and put right when it's a mess.
 
 - **Your files stay yours.** Tags are written into the files themselves, not locked in a database.
-- **Every change can be undone.** Krill logs the old and new value of each tag it writes.
+- **Tag edits can be undone.** Krill logs the old and new value of every tag it changes.
 - **Nothing is hosted for you.** No Krill account, no subscription, no tracking.
 
 ## What it does
