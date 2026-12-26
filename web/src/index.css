@@ -1,0 +1,1330 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Krill tokens (docs/DESIGN.md section 1). Dark is the default mode.
+ * --krill-accent / --krill-accent-fg are set at runtime per mode by src/lib/theme.ts.
+ * shadcn's own variables are mapped onto these so every component picks them up.
+ */
+:root,
+.light {
+  --krill-accent: #ff2e88;
+  --krill-accent-fg: #111111;
+
+  --backdrop: #adaca5;
+  --page: #d5d3ce; /* phones: the page behind the bars and panels, a step darker than surface */
+  --surface: #e0deda;
+  --surface-raised: #f2f0ec;
+  --fg: #111111;
+  --fg-muted: #575550;
+  --caret: #000000; /* the text cursor: plain black or white, never the accent */
+  --outline: #111111;
+  --shadow: #111111;
+  --danger: #b3261e;
+  --danger-fg: #ffffff;
+  --warning-bg: #ffe600;
+  --warning-fg: #111111;
+  --ok: #1a7f37;
+  --ok-fg: #ffffff;
+
+  --radius: 0.5rem; /* cards, buttons, inputs: 8px */
+}
+
+.dark {
+  --krill-accent: #0266fc;
+  --krill-accent-fg: #ffffff;
+
+  --backdrop: #162427;
+  --page: #172225;
+  --surface: #1f2b2d;
+  --surface-raised: #2b383b;
+  --fg: #f5f5f0;
+  --fg-muted: #a3adae;
+  --caret: #ffffff;
+  --outline: #000000;
+  --shadow: #000000;
+  --danger: #ff6b61;
+  --danger-fg: #111111;
+}
+
+/* Re-declared on .dark/.light so a nested preview (style guide, accent picker) can show the
+   other mode or another accent: custom properties resolve where they are declared. */
+:root,
+.dark,
+.light {
+  --background: var(--backdrop);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--fg);
+  --primary: var(--krill-accent);
+  --primary-foreground: var(--krill-accent-fg);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--fg);
+  --muted: var(--surface-raised);
+  --muted-foreground: var(--fg-muted);
+  /* Under a hovered or selected row. Dark enough to stand out from a panel (--surface) too: at 8%
+     it was the panel's own colour in light mode. */
+  --accent: color-mix(in oklab, var(--surface-raised), var(--fg) 16%);
+  --accent-foreground: var(--fg);
+  --destructive: var(--danger);
+  --border: var(--outline);
+  --input: var(--outline);
+  --ring: var(--krill-accent);
+}
+
+/* The grey text of a highlighted card or track row (hovered, opened, selected, playing), readable
+   (4.5:1) on its shade and on every accent preset's tint. */
+.bg-accent,
+.hover\:bg-accent:hover,
+tr[aria-selected='true'] {
+  --muted-foreground: color-mix(in oklab, var(--fg-muted), var(--fg) 40%);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --color-backdrop: var(--backdrop);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-outline: var(--outline);
+  --color-ok: var(--ok);
+  --color-ok-foreground: var(--ok-fg);
+  --color-warning: var(--warning-bg);
+  --color-warning-foreground: var(--warning-fg);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--danger-fg);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: 0.375rem; /* artwork: 6px */
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem; /* panels: 12px */
+
+  --shadow-hard: 4px 4px 0 var(--shadow);
+  --shadow-hard-sm: 2px 2px 0 var(--shadow);
+  --shadow-hard-lg: 6px 6px 0 var(--shadow);
+}
+
+/* Motion after animate-ui's primitives (Base UI dialog, React Aria menu and combobox). Its springs
+   are sampled into linear() curves: snappy = stiffness 500, damping 40 (highlights, tabs);
+   dialog = 150 / 25; pop = 500 / 24 (check marks). Reduced motion: the base layer below sets every
+   animation and transition to 0ms. */
+:root {
+  --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --spring-snappy: 400ms
+    linear(
+      0,
+      0.0288,
+      0.0882,
+      0.1657,
+      0.252,
+      0.3406,
+      0.427,
+      0.5084,
+      0.583,
+      0.65,
+      0.7091,
+      0.7606,
+      0.8048,
+      0.8423,
+      0.8738,
+      0.9001,
+      0.9217,
+      0.9393,
+      0.9535,
+      0.965,
+      0.974,
+      0.9811,
+      0.9866,
+      0.9908,
+      0.994,
+      0.9964,
+      0.9981,
+      0.9994,
+      1.0002,
+      1.0007,
+      1.0011,
+      1.0013,
+      1.0013,
+      1.0013,
+      1.0012,
+      1.0012,
+      1.001,
+      1.0009,
+      1.0008,
+      1.0007,
+      1
+    );
+}
+
+/* Dialogs tip up from rotateX(-20deg) and scale(0.8) on a soft spring while they fade and sharpen;
+   the exit reverses it in 200ms. transform composes with the `translate` that centres the dialog. */
+@theme {
+  --animate-dialog-in:
+    dialog-tilt 800ms
+      linear(
+        0,
+        0.0293,
+        0.093,
+        0.1744,
+        0.2626,
+        0.355,
+        0.4387,
+        0.5157,
+        0.5851,
+        0.6466,
+        0.703,
+        0.7493,
+        0.7891,
+        0.8231,
+        0.852,
+        0.8775,
+        0.8979,
+        0.9151,
+        0.9294,
+        0.9414,
+        0.9519,
+        0.9602,
+        0.967,
+        0.9727,
+        0.9775,
+        0.9816,
+        0.9848,
+        0.9874,
+        0.9896,
+        0.9915,
+        0.993,
+        0.9942,
+        0.9953,
+        0.9961,
+        0.9968,
+        0.9974,
+        0.9978,
+        0.9982,
+        0.9985,
+        0.9988,
+        1
+      ),
+    dialog-fade 400ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  --animate-dialog-out: dialog-out 200ms cubic-bezier(0.33, 0.17, 0.67, 0.5) forwards;
+  --animate-overlay-in: overlay-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  --animate-overlay-out: overlay-out 400ms cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
+  --animate-menu-in: menu-in 220ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  --animate-menu-out: menu-out 220ms cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
+  --animate-check-pop: check-pop 620ms
+    linear(
+      0,
+      0.0598,
+      0.2002,
+      0.3686,
+      0.5568,
+      0.7212,
+      0.8701,
+      0.9788,
+      1.0603,
+      1.107,
+      1.1301,
+      1.1319,
+      1.1203,
+      1.0993,
+      1.0761,
+      1.0514,
+      1.0304,
+      1.0119,
+      0.9989,
+      0.9894,
+      0.9842,
+      0.9823,
+      0.9828,
+      0.9848,
+      0.9878,
+      0.9909,
+      0.9941,
+      0.9968,
+      0.9991,
+      1.0006,
+      1.0017,
+      1.0022,
+      1.0024,
+      1.0022,
+      1.0019,
+      1.0015,
+      1.0011,
+      1.0007,
+      1.0003,
+      1,
+      1
+    );
+  @keyframes dialog-tilt {
+    from {
+      transform: perspective(500px) rotateX(-20deg) scale(0.8);
+    }
+  }
+  @keyframes dialog-fade {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+    }
+  }
+  @keyframes dialog-out {
+    to {
+      opacity: 0;
+      transform: perspective(500px) rotateX(-20deg) scale(0.8);
+      filter: blur(4px);
+    }
+  }
+  @keyframes overlay-in {
+    from {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+  }
+  @keyframes menu-out {
+    to {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+  @keyframes check-pop {
+    from {
+      scale: 0.5;
+      filter: blur(2px);
+    }
+  }
+}
+
+/* The details panel slides in from the right and out again while the main panel gives way, in one
+   movement that slows to a stop (AppShell, usePanelSlide: 320 ms). */
+@utility panel-slide {
+  transition: grid-template-columns 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes menu-row {
+  from {
+    opacity: 0;
+    translate: 8px 0;
+    filter: blur(4px);
+  }
+}
+
+/* Dropdown selects open like animate-ui's combobox where the browser lets a native select be
+   styled (Chromium's customizable select): the list fades and grows from 90%, its options slide in
+   one after another and the hovered one takes the accent. Other browsers keep their own list, and
+   the element stays a native <select> for forms, keyboards and screen readers. */
+@supports (appearance: base-select) {
+  select[data-slot='select'],
+  select[data-slot='select']::picker(select) {
+    appearance: base-select;
+  }
+  /* base-select lays the button out as a flex row that stretches its text to the top; keep the
+     text centred like a native select and the arrow the size of Krill's other icons. */
+  select[data-slot='select'] {
+    align-items: center;
+    gap: 6px;
+  }
+  select[data-slot='select']::picker-icon {
+    content: '';
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    background-color: currentColor;
+    opacity: 0.7;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 200ms var(--ease-out-cubic);
+  }
+  select[data-slot='select']:open::picker-icon {
+    rotate: 180deg;
+  }
+  select[data-slot='select']::picker(select) {
+    /* Never under the phone's status bar or gesture bar: the list is as tall as the room above or
+       below the select, less these margins. */
+    margin-block: 4px calc(env(safe-area-inset-bottom, 0px) + 4px);
+    position-try-fallbacks: --krill-above, --krill-below-left, --krill-above-left;
+    padding: 4px;
+    border: 2px solid var(--outline);
+    border-radius: 8px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--shadow-hard);
+    transform-origin: top;
+    transition:
+      opacity 220ms var(--ease-out-cubic),
+      scale 220ms var(--ease-out-cubic),
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+  @position-try --krill-above {
+    position-area: block-start span-inline-end;
+    margin-block: calc(var(--safe-top) + 4px) 4px;
+  }
+  @position-try --krill-below-left {
+    position-area: block-end span-inline-start;
+  }
+  @position-try --krill-above-left {
+    position-area: block-start span-inline-start;
+    margin-block: calc(var(--safe-top) + 4px) 4px;
+  }
+  select[data-slot='select']::picker(select):not(:popover-open) {
+    opacity: 0;
+    scale: 0.9;
+  }
+  @starting-style {
+    select[data-slot='select']::picker(select):popover-open {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+  /* The animations setting (see the base layer): `*` does not reach these pseudo-elements. */
+  html[data-motion='off'] select[data-slot='select']::picker(select),
+  html[data-motion='off'] select[data-slot='select']::picker-icon {
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion='on']) select[data-slot='select']::picker(select),
+    html:not([data-motion='on']) select[data-slot='select']::picker-icon {
+      transition-duration: 0ms;
+    }
+  }
+  select[data-slot='select'] option {
+    padding: 6px 8px;
+    border-radius: 6px;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
+  }
+  select[data-slot='select'] option:is(:hover, :focus-visible) {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    outline: none;
+  }
+  select[data-slot='select']:open option {
+    animation: menu-row 300ms var(--ease-out-cubic) both;
+  }
+  select[data-slot='select']:open option:nth-child(2) {
+    animation-delay: 33ms;
+  }
+  select[data-slot='select']:open option:nth-child(3) {
+    animation-delay: 66ms;
+  }
+  select[data-slot='select']:open option:nth-child(4) {
+    animation-delay: 99ms;
+  }
+  select[data-slot='select']:open option:nth-child(5) {
+    animation-delay: 132ms;
+  }
+  select[data-slot='select']:open option:nth-child(6) {
+    animation-delay: 165ms;
+  }
+  select[data-slot='select']:open option:nth-child(7) {
+    animation-delay: 198ms;
+  }
+  select[data-slot='select']:open option:nth-child(8) {
+    animation-delay: 231ms;
+  }
+  select[data-slot='select']:open option:nth-child(9) {
+    animation-delay: 264ms;
+  }
+  select[data-slot='select']:open option:nth-child(10) {
+    animation-delay: 297ms;
+  }
+  select[data-slot='select']:open option:nth-child(11) {
+    animation-delay: 330ms;
+  }
+  select[data-slot='select']:open option:nth-child(12) {
+    animation-delay: 363ms;
+  }
+  select[data-slot='select']:open option:nth-child(13) {
+    animation-delay: 396ms;
+  }
+  select[data-slot='select']:open option:nth-child(14) {
+    animation-delay: 429ms;
+  }
+  select[data-slot='select']:open option:nth-child(15) {
+    animation-delay: 462ms;
+  }
+  select[data-slot='select']:open option:nth-child(n + 16) {
+    animation-delay: 495ms;
+  }
+}
+
+/* Menu and list rows slide in from the right one after another (33ms apart) when the menu opens.
+   shortcut: rows past the 15th share the 15th's delay; enough for Krill's menus. */
+@utility menu-rows {
+  & > :not([data-menu-highlight], [data-sheet-top]) {
+    animation: menu-row 300ms var(--ease-out-cubic) both;
+  }
+  & > :nth-child(2) {
+    animation-delay: 33ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 66ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 99ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 132ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 165ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 198ms;
+  }
+  & > :nth-child(8) {
+    animation-delay: 231ms;
+  }
+  & > :nth-child(9) {
+    animation-delay: 264ms;
+  }
+  & > :nth-child(10) {
+    animation-delay: 297ms;
+  }
+  & > :nth-child(11) {
+    animation-delay: 330ms;
+  }
+  & > :nth-child(12) {
+    animation-delay: 363ms;
+  }
+  & > :nth-child(13) {
+    animation-delay: 396ms;
+  }
+  & > :nth-child(14) {
+    animation-delay: 429ms;
+  }
+  & > :nth-child(15) {
+    animation-delay: 462ms;
+  }
+  & > :nth-child(n + 16) {
+    animation-delay: 495ms;
+  }
+}
+
+/* A group of buttons: 8px apart everywhere, wrapping when there is no room (DESIGN.md 1.4). */
+@utility button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Phones: popovers and menus marked data-phone-sheet are bottom sheets (components/ui/phone-sheet.ts).
+   Their popper wrapper is placed inline by Radix; these rules pin it to the bottom edge instead.
+   A menu used with a mouse has data-phone-sheet="off" and stays where Radix puts it. */
+@media (width < 48rem) {
+  [data-radix-popper-content-wrapper]:has(> [data-phone-sheet='']) {
+    position: fixed !important;
+    inset: auto 0 var(--keyboard, 0px) 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+  }
+}
+
+/* The app dims while a popover, menu or dropdown list is open. One layer for all of them, between
+   the app (dialogs included) and the popover; taps on it still reach the page and close the popover. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgb(0 0 0 / 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+@media (width >= 48rem) {
+  body::after {
+    background: rgb(0 0 0 / 0.3);
+  }
+}
+body:has(> [data-radix-popper-content-wrapper] > [data-phone-sheet][data-state='open'])::after {
+  opacity: 1;
+}
+@supports (appearance: base-select) {
+  body:has(select[data-slot='select']:open)::after {
+    opacity: 1;
+  }
+}
+[data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+  z-index: 56 !important;
+}
+/* Phones: a sheet dims behind the second one (a submenu, a colour picker) opened from it. */
+@media (width < 48rem) {
+  [data-phone-sheet=''] {
+    transition: filter 150ms ease-out;
+  }
+  [data-phone-sheet='']:has(:is([aria-haspopup='menu'], [aria-haspopup='dialog'])[data-state='open']) {
+    filter: brightness(0.5);
+  }
+}
+
+/* Solid outlined panel on the fixed backdrop. Panels have outlines but no shadow. */
+@utility panel {
+  background-color: var(--surface);
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-xl);
+}
+
+/* Settings › Appearance › Now playing bar, Accent: the bar takes the accent, its text the colour
+   that reads on it, and what was accent-coloured (the play button) the mode's own panel colour. */
+.player-accent :is(.bg-accent, .hover\:bg-accent:hover) {
+  --muted-foreground: var(--krill-accent-fg);
+}
+.player-accent {
+  background-color: var(--krill-accent);
+  color: var(--krill-accent-fg);
+  --foreground: var(--krill-accent-fg);
+  --muted-foreground: var(--krill-accent-fg); /* anything paler is too faint on some accents */
+  --primary: var(--card);
+  --primary-foreground: var(--card-foreground);
+  --accent: color-mix(in oklab, var(--krill-accent), var(--krill-accent-fg) 15%);
+  --accent-foreground: var(--krill-accent-fg);
+  --destructive: var(--krill-accent-fg);
+  --ring: var(--krill-accent-fg);
+  & :focus-visible {
+    outline-color: var(--krill-accent-fg);
+  }
+  & .krill-range {
+    --krill-accent: var(--card);
+    --surface-raised: color-mix(in oklab, var(--card) 30%, transparent);
+  }
+}
+
+/* Phones: room to scroll the last items clear of the selection card (PhoneSelectionBar). */
+@media (width < 64rem) {
+  main:has([data-page]:not([hidden]) [data-selection-bar]) {
+    padding-bottom: calc(var(--phone-bottom, 0px) + 4rem);
+  }
+}
+
+/* Phones: a page with a search of its own puts it in the top bar (PageToolbar), one button for both
+   searches, so the bar's own goes. */
+[data-top-bar]:has([data-page-search]) [data-global-search] {
+  display: none;
+}
+
+/* Phones: a running job's bubble (components/ui/toast-bubble.tsx) sits in the top left corner; what
+   is there moves over for it. */
+@media (width < 64rem) {
+  [data-bubble-room] {
+    transition: padding-left 150ms ease-out;
+  }
+  html[data-bubble] [data-bubble-room] {
+    padding-left: 3.75rem;
+  }
+}
+
+/* Tactile press: element moves into its shadow (DESIGN.md 1.4). */
+@utility press {
+  box-shadow: var(--shadow-hard);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out;
+  &:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: var(--shadow-hard-sm);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+    background: var(--backdrop);
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  /* Edge to edge (Android app, viewport-fit=cover): the page starts under the status bar and
+     beside any cutout; 0 in a browser. A strip in the page colour sits behind the status bar. */
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  /* !important: Radix's scroll lock (menus, dialogs) writes padding 0 on body, which dropped the
+     page by the status bar's height while one was open. */
+  body {
+    padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px) !important;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40; /* over the page, under dialogs and the popovers' dim */
+    height: var(--safe-top);
+    background: var(--surface);
+  }
+  @media (min-width: 1024px) {
+    body::before {
+      background: var(--backdrop);
+    }
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+    caret-color: var(--caret);
+    font-variant-numeric: tabular-nums;
+    min-height: 100dvh;
+  }
+  @media (min-width: 1024px) {
+    body {
+      font-size: 14px;
+    }
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: var(--krill-accent);
+    color: var(--krill-accent-fg);
+  }
+  :focus-visible {
+    outline: 3px solid var(--krill-accent);
+    outline-offset: 2px;
+  }
+  /* From across the room. */
+  :root[data-tv] :focus-visible {
+    outline-width: 5px;
+  }
+  :root[data-tv] [role='separator'] {
+    visibility: hidden;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  * {
+    scrollbar-color: var(--fg-muted) transparent;
+    scrollbar-width: thin;
+  }
+  /* Phones scroll the whole page behind the sticky top bar and bottom tabs, so the page's
+     scrollbar ran the full screen height, past the area that actually scrolls. Touch needs no
+     scrollbar: hide the page's own (inner scrollers keep theirs). */
+  @media (max-width: 63.98rem) {
+    html {
+      scrollbar-width: none;
+    }
+  }
+  /* Settings › Appearance › Animations (lib/motion.ts sets <html data-motion>). Off stops every
+     animation and transition; Follow system does so under prefers-reduced-motion (Windows'
+     "Show animations" off); On keeps motion even then. */
+  html[data-motion='off'] *,
+  html[data-motion='off'] *::before,
+  html[data-motion='off'] *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion='on']) *,
+    html:not([data-motion='on']) *::before,
+    html:not([data-motion='on']) *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}
+
+/* Opening an album, artist or label from its picture: the picture grows into the page's own
+   (lib/item-transition.ts), under the phone's bars, while the pages cross-fade. */
+@media (width < 64rem) {
+  [data-top-bar] {
+    view-transition-name: top-bar;
+  }
+  [data-bottom-bar] {
+    view-transition-name: bottom-bar;
+  }
+}
+html[data-growing] :is([data-top-bar], [data-bottom-bar]) {
+  view-transition-name: none;
+}
+/* What opens is solid from the start and shows its top while it is still small. */
+html[data-growing]::view-transition-old(item) {
+  display: none;
+}
+html[data-growing]::view-transition-new(item) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation: none;
+}
+/* Over the bars, which are drawn above the rest of the page while it changes. */
+[data-toast-bubble] {
+  view-transition-name: toast-bubble;
+}
+[data-sonner-toaster][data-y-position='top'] {
+  view-transition-name: toast-top;
+}
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out-cubic);
+}
+
+/* Seek and volume sliders: a thick outlined track filled up to --fill with the accent. */
+/* The phone's seek bar (DESIGN.md 3): a thumb big enough to drag with a thumb. */
+/* Lively: the colours of what lies on the accent itself. */
+@utility on-accent {
+  --foreground: var(--krill-accent-fg);
+  --muted-foreground: var(--krill-accent-fg);
+  --primary: var(--krill-accent-fg);
+  --primary-foreground: var(--krill-accent);
+  --accent: color-mix(in oklab, var(--krill-accent), var(--krill-accent-fg) 16%);
+  --accent-foreground: var(--krill-accent-fg);
+  --ring: var(--krill-accent-fg);
+  color: var(--krill-accent-fg);
+  & [aria-label='krill'] rect {
+    fill: var(--krill-accent-fg);
+  }
+  & .bg-surface-raised {
+    --foreground: var(--fg);
+    --muted-foreground: var(--fg-muted);
+    --primary: var(--krill-accent);
+    --primary-foreground: var(--krill-accent-fg);
+    color: var(--fg);
+  }
+}
+
+@utility krill-range-lg {
+  &::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    border-width: 3px;
+  }
+  &::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@utility krill-range {
+  appearance: none;
+  background: linear-gradient(
+    to right,
+    var(--krill-accent) var(--fill, 0%),
+    var(--surface-raised) var(--fill, 0%)
+  );
+  border: 2px solid var(--outline);
+  border-radius: 9999px;
+  cursor: pointer;
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: var(--fg);
+    border: 2px solid var(--surface);
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: var(--fg);
+    border: 2px solid var(--surface);
+  }
+}
+
+/* Native tick boxes and radios share one size and the accent everywhere. */
+@layer base {
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    accent-color: var(--krill-accent);
+    transition: scale 120ms ease-out;
+  }
+  /* A tick box gives a little under the pointer, like animate-ui's switch thumb. */
+  input[type='checkbox']:active:not(:disabled),
+  input[type='radio']:active:not(:disabled) {
+    scale: 0.85;
+  }
+
+  /* Disclosures (<details>) open and close their height, like animate-ui's collapsible. Browsers
+     without ::details-content just snap. The clip margin keeps focus outlines visible. */
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition:
+      block-size 200ms ease-out,
+      content-visibility 200ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  html[data-motion='off'] details::details-content {
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion='on']) details::details-content {
+      transition-duration: 0ms;
+    }
+  }
+}
+
+/* Settings › Appearance › Background pattern: drawn in the accent behind the items of the main panel,
+   10px in from the top left (features/settings/background-grid.tsx). The header row, the details panel
+   and the space around the panels stay plain. <html> has the pattern in use, each swatch its own. */
+[data-grid] {
+  --grid-line: color-mix(in srgb, var(--krill-accent) var(--grid-opacity, 100%), transparent);
+  --grid-half: calc(var(--grid-width, 1px) / 2);
+}
+[data-grid='squares'] {
+  --grid-image:
+    linear-gradient(to right, var(--grid-line) var(--grid-width, 1px), transparent 0),
+    linear-gradient(to bottom, var(--grid-line) var(--grid-width, 1px), transparent 0);
+}
+[data-grid='dots'] {
+  --grid-image: radial-gradient(
+    circle,
+    var(--grid-line) calc(var(--grid-width, 1px) + 0.5px),
+    transparent calc(var(--grid-width, 1px) + 1px)
+  );
+}
+[data-grid='lines'] {
+  --grid-image: linear-gradient(to bottom, var(--grid-line) var(--grid-width, 1px), transparent 0);
+}
+/* Each tile has a line from corner to corner, and in the other two corners the ends of its neighbours'. */
+[data-grid='diagonals'],
+[data-grid='diamonds'] {
+  --grid-stops:
+    var(--grid-line) var(--grid-half), transparent 0 calc(50% - var(--grid-half)),
+    var(--grid-line) 0 calc(50% + var(--grid-half)), transparent 0 calc(100% - var(--grid-half)),
+    var(--grid-line) 0;
+  --grid-image: linear-gradient(135deg, var(--grid-stops));
+}
+[data-grid='diamonds'] {
+  --grid-image: linear-gradient(45deg, var(--grid-stops)), linear-gradient(135deg, var(--grid-stops));
+}
+.grid-swatch,
+.grid-on .grid-bg,
+.grid-on .grid-page::before {
+  background-image: var(--grid-image);
+  background-size: var(--grid-size, 28px) var(--grid-size, 28px);
+  background-position: 10px 10px;
+}
+.grid-swatch {
+  --grid-size: 10px;
+  --grid-width: 1.5px;
+  --grid-opacity: 100%;
+}
+@media (width >= 64rem) {
+  .grid-on .grid-bg [data-browse-header] {
+    background-color: var(--surface);
+  }
+}
+/* Phones scroll the document, so there the grid is one fixed layer behind the page, in place of the
+   scrolling backgrounds. */
+@media (width < 64rem) {
+  .grid-on .grid-bg {
+    background-image: none;
+  }
+  .grid-on .grid-page {
+    isolation: isolate;
+  }
+  .grid-on .grid-page::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+}
+
+/* Rating stars (after transitions.dev's Rating stars): the stars that fill pop one after another, and
+   the last sheds six dots. `--n`: how far a star is from the old rating. */
+.rating-pop {
+  animation: rating-pop 350ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+  animation-delay: calc(var(--n, 0) * 40ms);
+}
+@keyframes rating-pop {
+  40% {
+    scale: 1.25;
+  }
+}
+.rating-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+}
+.rating-burst i {
+  position: absolute;
+  width: 0.2em;
+  height: 0.2em;
+  margin: -0.1em;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0;
+  animation: rating-burst 1000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--n, 0) * 40ms + 140ms);
+}
+@keyframes rating-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-0.6em);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(-0.6em - 0.9em * var(--d))) scale(0.4);
+  }
+}
+
+/* The bar docked to the on-screen keyboard (lib/keyboard.ts), and the field on it. Both are popovers,
+   so nothing clips or covers them. An open menu or dialog turns the page's pointer events off. */
+.type-bar {
+  position: fixed;
+  inset: auto 0;
+  width: auto;
+  margin: 0;
+  padding: 6px 12px;
+  overflow: hidden;
+  border: 0;
+  border-top: 2px solid var(--outline);
+  background: var(--surface);
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  pointer-events: auto;
+  animation: lift 120ms ease-out;
+}
+/* The page or sheet behind it darkens, as behind a dialog; it can still be tapped. */
+.type-bar::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  animation: lift 120ms ease-out;
+}
+.type-bar[data-wait]::backdrop {
+  opacity: 0;
+  animation: none;
+}
+.type-bar.next::backdrop {
+  animation: none;
+}
+.type-bar span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.type-bar button {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 64px;
+  height: 40px;
+  border: 2px solid var(--outline);
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 14px;
+}
+[data-lifted] {
+  position: fixed;
+  inset: auto 88px auto 12px;
+  width: calc(100vw - 100px);
+  max-width: none;
+  margin: 0;
+  animation: lift 120ms ease-out;
+}
+div[data-lifted] {
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+/* Suggestions are the bar's own top row there: chips that scroll sideways. */
+[data-lifted] [role='listbox'] {
+  display: flex;
+  gap: 8px;
+  top: auto;
+  bottom: calc(100% + var(--bar-head) + 8px);
+  left: -12px;
+  width: 100vw;
+  margin: 0;
+  padding: 8px 12px 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 0;
+  border-top: 2px solid var(--outline);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+  animation: lift 120ms ease-out;
+}
+[data-lifted] [role='listbox'] > :not([role='option']) {
+  display: none;
+}
+[data-lifted] [role='option'] {
+  flex: none;
+  max-width: 70vw;
+  height: 40px;
+  padding: 0 14px;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  font-size: 14px;
+  line-height: 36px;
+  animation: none;
+}
+[data-lifted] [role='option'][aria-selected='true'] {
+  background: var(--primary);
+}
+/* The field's place on the page: its picture until the bar shows, then an empty box. */
+.type-ghost {
+  flex-shrink: 0;
+}
+.type-ghost[data-empty] {
+  border: 2px dashed var(--fg-muted);
+  border-radius: 0.5rem;
+}
+/* Until the keyboard has stopped moving the page looks as it did. */
+.type-bar[data-wait],
+[data-lifted][data-wait] {
+  opacity: 0;
+  animation: none;
+}
+/* A keyboard of another height, for numbers say: the bar glides to it. */
+.type-bar:not([data-wait]),
+[data-lifted]:not([data-wait]) {
+  transition: top 120ms ease-out;
+}
+/* From one field to the next the bar stays: no second fade. */
+.type-bar.next,
+[data-lifted='next'] {
+  animation: none;
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Settings › Appearance › Style, Lively: the website's look. Thick ink lines, long hard shadows that
+   buttons sink all the way into, paper and slate panels on the accent, yellow under the pointer, and
+   Settings' cards each in a colour of the brand. */
+html[data-look='lively'] {
+  --ink: #0f0f10;
+  --yellow: #ffe600;
+  --page: #f2f0ec;
+  --surface: #f2f0ec;
+  --surface-raised: #ffffff;
+  --backdrop: var(--krill-accent);
+  --background: var(--surface); /* text on a chosen tab, not the backdrop here */
+  --outline: var(--ink);
+  --shadow: var(--ink);
+  --radius: 0.625rem;
+  --radius-xl: 1rem;
+  --shadow-hard: 5px 5px 0 var(--shadow);
+  &.dark {
+    --page: #1f2b2d;
+    --surface: #1f2b2d;
+    --surface-raised: #2b383b;
+  }
+  & body {
+    background-color: var(--backdrop);
+  }
+  & .border-2,
+  & .panel {
+    border-width: 3px;
+  }
+  & .border-b-2 {
+    border-bottom-width: 3px;
+  }
+  & .border-t-2 {
+    border-top-width: 3px;
+  }
+  /* The app's own panels, whose shadows fit in the gap between them. */
+  @media (width >= 64rem) {
+    & main.grid-bg {
+      border-width: 3px;
+    }
+    & main.grid-bg,
+    & aside.panel,
+    & footer.panel {
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+  }
+  & .shadow-hard-lg {
+    box-shadow: 10px 10px 0 var(--shadow);
+  }
+  & .press {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    &:active:not(:disabled) {
+      transform: translate(5px, 5px);
+      box-shadow: 0 0 0 var(--shadow);
+    }
+  }
+  & :is(h1, h2, h3) {
+    letter-spacing: -0.035em;
+  }
+  @media (hover: hover) {
+    & .press.hover\:bg-accent:hover:not(:disabled) {
+      --foreground: var(--ink);
+      --muted-foreground: var(--ink);
+      background-color: var(--yellow);
+      color: var(--ink);
+    }
+  }
+  & [data-tiles] > * {
+    --foreground: var(--ink);
+    --muted-foreground: var(--ink);
+    --tile: #c6ff00;
+    background-color: var(--tile);
+    color: var(--ink);
+    &:nth-child(6n + 2) {
+      --tile: #ff2e88;
+    }
+    &:nth-child(6n + 3) {
+      --tile: #ffe600;
+    }
+    &:nth-child(6n + 4) {
+      --tile: #ff5f1f;
+    }
+    &:nth-child(6n + 5) {
+      --tile: #ffffff;
+    }
+    &:nth-child(6n) {
+      --tile: #00e5a0;
+    }
+  }
+  /* The accent's own places: the header with the logo (whose plug is in the accent too), on phones the
+     bar at the top, and the sign-in page. */
+  & [data-on-accent] {
+    @apply on-accent;
+  }
+  & [data-browse-header][class*='max-lg:bg-surface'] {
+    @apply on-accent;
+    background-color: var(--krill-accent);
+  }
+  @media (width >= 64rem) {
+    & .grid-bg [data-browse-header] {
+      @apply on-accent;
+      background-color: var(--krill-accent);
+    }
+  }
+  @media (width < 64rem) {
+    & [data-top-bar],
+    & .grid-page:has(main > [data-on-accent]),
+    & body::before {
+      background-color: var(--krill-accent);
+    }
+  }
+  /* Blocks of a colour of their own, the same in light and dark mode: the details panel, and what is
+     playing (which keeps the accent when Settings gives it that). Black is what stands out on them. */
+  & aside.panel,
+  & footer.panel:not(.player-accent),
+  & [data-mini-player]:not(.player-accent),
+  & main:has(> * > [data-np-scroller]) {
+    --surface: #00e5a0;
+    --surface-raised: #ffffff;
+    --fg: var(--ink);
+    --fg-muted: #2a2a2d;
+    --caret: #000000;
+    --danger: #5c0000;
+    --danger-fg: #ffffff;
+    --ok: #063b16;
+    --background: var(--surface);
+    --card: var(--surface);
+    --card-foreground: var(--fg);
+    --foreground: var(--fg);
+    --primary: var(--ink);
+    --primary-foreground: #ffffff;
+    --secondary: var(--surface-raised);
+    --secondary-foreground: var(--fg);
+    --muted: var(--surface-raised);
+    --muted-foreground: var(--fg-muted);
+    --accent: color-mix(in oklab, var(--surface), #ffffff 45%);
+    --accent-foreground: var(--fg);
+    --destructive: var(--danger);
+    --ring: var(--ink);
+    --krill-accent: var(--ink);
+    --krill-accent-fg: #ffffff;
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+  & footer.panel:not(.player-accent),
+  & [data-mini-player]:not(.player-accent),
+  & main:has(> * > [data-np-scroller]) {
+    --surface: #ff5f1f;
+    --fg-muted: var(--ink);
+  }
+  /* Every round button is the same yellow; one that is switched on is black. */
+  & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']),
+  & [data-round] button.rounded-full {
+    --foreground: var(--ink);
+    --muted-foreground: var(--ink);
+    border-color: var(--outline);
+    background-color: var(--yellow);
+    color: var(--ink);
+    &.text-primary {
+      background-color: var(--ink);
+      color: var(--yellow);
+    }
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-color: #ffffff;
+        color: var(--ink);
+      }
+    }
+  }
+}

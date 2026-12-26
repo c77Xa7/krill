@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krill: the music library you run yourself</title>
+<meta name="description" content="Krill manages and plays the music files you own. It runs on your own server, and you use it from the browser, Windows, Linux and Android.">
+<link rel="canonical" href="https://krillfm.cc/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Krill: the music library you run yourself">
+<meta property="og:description" content="Manage, fix and play the music files you own, from your own server.">
+<meta property="og:url" content="https://krillfm.cc/">
+<meta property="og:image" content="https://krillfm.cc/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#C6FF00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="wordmark" viewBox="15 5 380 135">
+    <path d="M24 14V106M68 44L42 66C36 72 40 78 48 74C70 62 66 106 92 106H104" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(68 44) rotate(-40)">
+      <path d="M20 0H42" stroke="currentColor" stroke-width="10"/>
+      <path d="M45 0H50" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+      <rect class="plug-body" x="-4" y="-13" width="28" height="26" rx="4"/>
+    </g>
+    <path transform="translate(16.73 15.68) scale(.86)" d="M130 38.6V112M130 74C130 52 143 41.15 159.75 41.15C166.5 41.15 172.5 42.6 178 45.4M200 43.25H231.2V107.35M199.1 107.35H263.7M231.2 8.4V24M286.8 13.05H318V107.35M285.9 107.35H350.5M373.6 13.05H404.8V107.35M372.7 107.35H437.3" fill="none" stroke="currentColor" stroke-width="9.3"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="#main" aria-label="Krill, back to the top"><svg aria-hidden="true"><use href="#wordmark"/></svg></a>
+  <nav aria-label="Sections">
+    <a href="#why">Why</a><a href="#tags">Tags</a><a href="#health">Health</a><a href="#playback">Playback</a><a href="#colour">Colour</a><a href="#radio">Radio</a><a href="#devices">Devices</a>
+  </nav>
+  <a class="btn small" href="#get">Get Krill</a>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>The music library you run yourself</h1>
+      <p class="lead">Your music on every device, the way Plex does it. Your tags, folders and layout under your control, the way MusicBee does it. Krill brings both to the files you own, from your own server.</p>
+      <div class="btns"><a class="btn dark" href="#get">Get Krill</a><a class="btn" href="#tags">See it work</a></div>
+    </div>
+    <svg class="cable" viewBox="0 0 215 181" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+        <path pathLength="1" class="draw d1" d="M24 14V106"/>
+        <path pathLength="1" class="draw d2" d="M68 44L42 66C36 72 40 78 48 74C70 62 66 106 92 106H112C142 106 134 52 160 52C184 52 180 84 180 128"/>
+      </g>
+      <g transform="translate(68 44) rotate(-40)">
+        <path d="M20 0H42" stroke="currentColor" stroke-width="10"/><path d="M45 0H50" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+        <rect x="-4" y="-13" width="28" height="26" rx="4" fill="#fff" stroke="currentColor" stroke-width="3"/>
+      </g>
+      <g class="jack"><path d="M180 150V176" stroke="currentColor" stroke-width="10"/><rect x="166" y="124" width="28" height="30" rx="4" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M173 132H187M173 138H187" stroke="currentColor" stroke-width="2.5"/></g>
+      <path class="socket" d="M160 181V171a4 4 0 0 1 4-4H196a4 4 0 0 1 4 4V181Z" fill="currentColor"/>
+    </svg>
+  </div>
+  <div class="wrap">
+    <div class="frame power">
+      <img src="img/albums-2000.webp" srcset="img/albums-1000.webp 1000w, img/albums-2000.webp 2000w" sizes="(min-width: 1360px) 1280px, 94vw" width="2000" height="1250" fetchpriority="high" alt="Krill’s album grid in dark mode: eighteen covers, the details of the album playing on the right, and the player along the bottom.">
+    </div>
+  </div>
+</section>
+
+<section class="covers" aria-label="Browsing">
+  <div class="wrap covers-copy">
+    <h2>Every way into your collection</h2>
+    <p>Browse by album, artist, label, track or folder. Filter on any tag, keep the filters you use, and build smart playlists from the same rules.</p>
+  </div>
+  <div class="rows" aria-hidden="true"><div class="row" id="row1"></div><div class="row back" id="row2"></div></div>
+</section>
+
+<section class="why" id="why">
+  <div class="wrap">
+    <h2>I wanted both, so I made Krill</h2>
+    <p class="lead">I wanted the connectivity of Plex, with the customising and organising of MusicBee. That’s the whole idea.</p>
+    <div class="both">
+      <div class="half reach">
+        <h3>The connectivity of Plex</h3>
+        <p>Your library lives on your own server and plays in the browser, on Windows and Linux, on your phone and in the car.</p>
+        <svg class="joint" viewBox="0 0 150 44" aria-hidden="true"><path d="M0 22H40" stroke="currentColor" stroke-width="14"/><rect x="28" y="3" width="54" height="38" rx="6" fill="#fff" stroke="currentColor" stroke-width="4"/><path d="M44 12V32M54 12V32M64 12V32" stroke="currentColor" stroke-width="3.5"/><path d="M84 22H118" stroke="currentColor" stroke-width="16"/><path d="M123 22H138" stroke="currentColor" stroke-width="12" stroke-linecap="round"/></svg>
+      </div>
+      <div class="half control">
+        <h3>The control of MusicBee</h3>
+        <p>Edit any tag, file your folders by your own pattern, and choose the fields, colours and tabs until it feels like yours.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tags" id="tags">
+  <div class="wrap split">
+    <div class="copy">
+      <h2>Fix a messy album in one go</h2>
+      <p>Edit one track, an album or a thousand files at once. Krill writes to a copy, checks the audio is untouched, and only then swaps it in.</p>
+      <p>Every change is logged. Undo puts the old values back.</p>
+    </div>
+    <div class="panel try" id="try">
+      <table>
+        <caption>Hard Shoulder, Brisk Hollander</caption>
+        <thead><tr><th scope="col">Title</th><th scope="col">Genre</th><th scope="col">Year</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="try-foot"><p role="status" id="try-status">7 values to put right</p><button class="btn" id="try-btn" type="button">Apply changes</button></div>
+    </div>
+  </div>
+  <div class="wrap pair">
+    <figure class="frame lift narrow"><img src="img/edit-1100.webp" width="1100" height="1254" loading="lazy" alt="The Edit Album window, with fields for artist, album, label, genre, year, compilation and album art, and an Apply button."><figcaption>Edit a whole album from one window. Find and replace, renumbering and cover art work the same way.</figcaption></figure>
+    <figure class="frame lift"><img src="img/history-1600.webp" srcset="img/history-900.webp 900w, img/history-1600.webp 1600w" sizes="(min-width: 900px) 740px, 94vw" width="1600" height="960" loading="lazy" alt="The History page: each change to a genre tag with its old and new value, and buttons to undo it or the whole job."><figcaption>History keeps the old and new value of every change, so you can undo one file or the whole job.</figcaption></figure>
+  </div>
+</section>
+
+<section class="health" id="health">
+  <div class="wrap">
+    <div class="wide-copy">
+      <h2>It finds what’s wrong before you do</h2>
+      <p>Health checks the whole library and offers a fix beside each problem, for one album or all of them.</p>
+    </div>
+    <ul class="pills">
+      <li>Duplicates, kept by bitrate</li><li>Missing tracks</li><li>Missing tags</li><li>Missing track numbers</li><li>Mixed years</li><li>Mixed genres</li><li>Half-marked compilations</li><li>Two spellings of one artist</li>
+    </ul>
+    <div class="frame lift"><img src="img/health-1800.webp" srcset="img/health-900.webp 900w, img/health-1800.webp 1800w" sizes="(min-width: 1360px) 1280px, 94vw" width="1800" height="984" loading="lazy" alt="The Health page with sixteen findings, among them an album whose tracks have different years, and duplicate files, each with a Fix button."></div>
+  </div>
+</section>
+
+<section class="playback" id="playback">
+  <div class="wrap">
+    <div class="wide-copy">
+      <h2>Plays your files as they are</h2>
+      <p>Krill streams the original file. If you turn on transcoding for a slow connection, the player says so.</p>
+    </div>
+    <div class="play-grid">
+      <div class="frame lift"><img src="img/playing-1600.webp" srcset="img/playing-900.webp 900w, img/playing-1600.webp 1600w" sizes="(min-width: 900px) 800px, 94vw" width="1600" height="1130" loading="lazy" alt="Now playing: a large album cover with the seek bar and controls under it, synced lyrics and the queue beside it."></div>
+      <div class="panel eq" id="eq">
+        <h3>Ten-band equalizer</h3>
+        <p id="eq-help">Pick a preset, or drag the bands.</p>
+        <div class="presets" role="group" aria-label="Equalizer presets"></div>
+        <div class="bands" role="group" aria-label="Bands" aria-describedby="eq-help"></div>
+      </div>
+    </div>
+    <ul class="facts">
+      <li><b>Lyrics</b> that follow the song, from your own files</li>
+      <li><b>Gapless</b> playback and ReplayGain</li>
+      <li><b>Cast</b> to a Chromecast</li>
+      <li><b>Scrobble</b> to Last.fm and ListenBrainz</li>
+    </ul>
+    <div class="spec">
+      <p><b>Is that FLAC the real thing?</b> Open any track’s spectrogram. If the top is cut off, it was probably an MP3 once.</p>
+      <figure><img src="img/spec-flac-640.webp" width="640" height="200" loading="lazy" alt="A spectrogram with sound all the way to the top."><figcaption>A real FLAC</figcaption></figure>
+      <figure><img src="img/spec-mp3-640.webp" width="640" height="200" loading="lazy" alt="The same music with an empty black band along the top."><figcaption>Made from an MP3</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="colour" id="colour">
+  <div class="wrap">
+    <div class="wide-copy">
+      <h2>Make it your colour</h2>
+      <p>Dark or light, with any accent you like. Your choice follows you to every device. Try one: this page changes too.</p>
+    </div>
+    <div class="swatches" role="radiogroup" aria-label="Accent colour"></div>
+    <div class="frame stack lift" id="stack"><img src="img/albums-2000.webp" srcset="img/albums-1000.webp 1000w, img/albums-2000.webp 2000w" sizes="(min-width: 1360px) 1280px, 94vw" width="2000" height="1250" loading="lazy" alt="The album grid in the chosen colour."></div>
+  </div>
+</section>
+
+<section class="radio" id="radio">
+  <div class="wrap split flip">
+    <div class="copy">
+      <h2>Radio and mixes, next to your records</h2>
+      <p>Keep the stations you love on a map or in a list, and shuffle to another when you’re bored.</p>
+      <p>Save DJ mixes with their tracklists, and follow SoundCloud accounts for new ones.</p>
+    </div>
+    <div class="frame lift map"><img src="img/radio-map-2000.webp" srcset="img/radio-map-1000.webp 1000w, img/radio-map-2000.webp 2000w" sizes="(min-width: 900px) 780px, 94vw" width="2000" height="1250" loading="lazy" alt="The Radio page as a world map, with a dot for each saved station."></div>
+  </div>
+</section>
+
+<section class="assistant" id="assistant">
+  <div class="wrap split">
+    <div class="copy">
+      <h2>An assistant that has to ask</h2>
+      <p>Tell it what you want tidied, in plain words. It looks through your library and writes a proposal.</p>
+      <p>It can’t change a file. Only you can approve what it suggests.</p>
+      <p>It’s optional, and works with your own OpenRouter key.</p>
+    </div>
+    <div class="frame lift narrow"><img src="img/assistant-860.webp" width="860" height="765" loading="lazy" alt="The assistant is asked to standardise genres. It proposes changing “drum &amp; bass” to “Drum &amp; Bass”, with Review, Approve and Reject buttons."></div>
+  </div>
+</section>
+
+<section class="devices" id="devices">
+  <div class="wrap">
+    <h2>One server, all your devices</h2>
+    <div class="phones">
+      <div class="phone"><img src="img/p-albums-780.webp" width="780" height="1688" loading="lazy" alt="Albums on a phone, with the mini player above the tabs."></div>
+      <div class="phone"><img src="img/p-playing-780.webp" width="780" height="1688" loading="lazy" alt="Now playing on a phone, with a large cover and controls."></div>
+      <div class="phone"><img src="img/p-eq-780.webp" width="780" height="1688" loading="lazy" alt="The equalizer on a phone, set to Bass Boost."></div>
+      <div class="phone"><img src="img/p-playlist-780.webp" width="780" height="1688" loading="lazy" alt="A playlist on a phone, shown as album covers."></div>
+    </div>
+    <dl class="ledger">
+      <div><dt>Browser</dt><dd>The whole app, on any computer</dd></div>
+      <div><dt>Windows and Linux</dt><dd>The same app, with media keys and the tray</dd></div>
+      <div><dt>Android</dt><dd>Downloads for when you’re offline</dd></div>
+      <div><dt>Android Auto</dt><dd>Your library and radio in the car</dd></div>
+      <div><dt>Subsonic apps</dt><dd>Use a player you already like</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="more">
+  <div class="wrap">
+    <h2>And the rest of it</h2>
+    <dl class="list">
+      <div><dt>Organiser</dt><dd>Renames and files music by a pattern you set</dd></div>
+      <div><dt>MusicBrainz and Bandcamp</dt><dd>Look up a release and fill in its tags</dd></div>
+      <div><dt>Playlists</dt><dd>Manual and smart, in folders, with M3U in and out</dd></div>
+      <div><dt>Ratings and plays</dt><dd>Kept in the file, the database or both</dd></div>
+      <div><dt>MusicBee import</dt><dd>Brings your ratings, plays and playlists across</dd></div>
+      <div><dt>Profiles</dt><dd>One library, with permissions for each person</dd></div>
+      <div><dt>Share links</dt><dd>Send one album to a friend, with an expiry date</dd></div>
+      <div><dt>New releases</dt><dd>What the artists in your library put out lately</dd></div>
+      <div><dt>Convert</dt><dd>Turn FLAC into MP3, for one album or everything</dd></div>
+      <div><dt>Backups</dt><dd>Of the database, on a schedule, with a restore command</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="get" id="get">
+  <div class="wrap">
+    <h2>Get Krill</h2>
+    <div class="tiles">
+      <article class="tile server lift">
+        <div>
+          <h3>Start with the server</h3>
+          <p>It runs on your own PC and holds your library. The guide goes one step at a time, with pictures.</p>
+        </div>
+        <a class="btn" href="install.html">Install Krill, step by step</a>
+      </article>
+      <article class="tile win lift">
+        <h3>Windows app</h3>
+        <p>The whole of Krill in its own window. If Windows says it doesn’t know the app, choose More info, then Run anyway.</p>
+        <a class="btn" href="https://github.com/c77Xa7/krill/releases/latest/download/Krill-Windows-App.exe">Download for Windows</a>
+      </article>
+      <article class="tile linux lift">
+        <h3>Linux app</h3>
+        <p>The same Krill. The download is for Ubuntu, Debian and Mint; on anything else, take the <a href="https://github.com/c77Xa7/krill/releases/latest/download/Krill-Linux.AppImage">AppImage</a>.</p>
+        <a class="btn" href="https://github.com/c77Xa7/krill/releases/latest/download/Krill-Linux.deb">Download for Linux</a>
+      </article>
+      <article class="tile android lift">
+        <h3>Android app</h3>
+        <p>For your phone and your car, with downloads for offline. It will be a paid app on Google Play.</p>
+        <!-- When it is in the store: give this link its address and drop aria-disabled and the small text. -->
+        <a class="btn" role="link" aria-disabled="true">Google Play <small>coming soon</small></a>
+      </article>
+      <article class="tile ios lift">
+        <div>
+          <h3>iPhone app</h3>
+          <p>There isn’t one, and this isn’t a promise to make one. The button only counts how many people would like it.</p>
+          <button class="btn" type="button" id="ios">I want it on iPhone</button>
+          <p class="fine" id="ios-status" role="status">Counts your home once. No name or email needed.</p>
+        </div>
+        <div class="tally">
+          <p><span id="ios-count">–</span> <small>of <b id="ios-target">350</b> requests</small></p>
+          <progress id="ios-bar" max="350" value="0" aria-label="Requests for an iPhone app"></progress>
+          <p class="fine" id="ios-note">Loading the count.</p>
+        </div>
+      </article>
+    </div>
+    <div class="support">
+      <p>The server and the Windows and Linux apps are free, and the code is open.</p>
+      <div class="btns">
+        <a class="btn" href="https://github.com/c77Xa7/krill"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Krill on GitHub</a>
+        <a class="btn" href="https://ko-fi.com/krillfm">Donate on Ko-fi</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <svg class="big" role="img" aria-label="Krill"><use href="#wordmark"/></svg>
+    <nav class="foot" aria-label="Footer"><a href="install.html">Install guide</a><a href="https://github.com/c77Xa7/krill">GitHub</a><a href="#get">Apps</a></nav>
+    <p class="small">The artists, albums and covers shown here are made up for these pictures. Map data © OpenStreetMap contributors. Krill is its own project: it isn’t made, backed or approved by Plex or MusicBee, and those names belong to their owners. The iPhone button keeps a scrambled form of your network address, so that one home counts once, and the time. This site keeps nothing else about you.</p>
+  </div>
+</footer>
+</body>
+</html>

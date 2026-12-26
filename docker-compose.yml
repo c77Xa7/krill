@@ -1,0 +1,73 @@
+name: krill
+
+x-app: &app
+  image: ghcr.io/c77xa7/krill:${KRILL_VERSION:-latest}
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-krill}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-krill}
+    LOG_JSON: "true"
+  volumes:
+    - appdata:/data
+    # Writable, so Krill can edit tags and organise files. Krill's own read-only mode (Settings,
+    # on for new installs) still blocks every write. MUSIC_MOUNT_MODE=ro locks it at the mount.
+    - ${MUSIC_PATH:-./test-library}:/music:${MUSIC_MOUNT_MODE:-rw}
+    # Nightly database dumps and change log exports (docs/backups.md): a folder on the Windows
+    # side, so normal Windows backups include them.
+    - ${BACKUP_PATH:-./backups}:/backups
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *app
+    # `krill migrate` dumps the database into /backups before applying any migration.
+    command: ["sh", "-c", "krill migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 4747 --proxy-headers"]
+    ports:
+      - "${KRILL_PORT:-4747}:4747"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:4747/api/health', timeout=4).status != 200)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.jobs.worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.jobs.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-krill}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-krill}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  appdata:

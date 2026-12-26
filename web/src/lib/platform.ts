@@ -1,0 +1,213 @@
+/**
+ * The Android shell (M10). In a browser none of this is used: `isNative()` is false and the plugin
+ * is never called. The Kotlin side is in the Android app's own repository.
+ */
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { isTauri } from '@tauri-apps/api/core'
+
+import type { EngineEvent, EngineSource, EngineStatus } from '@/features/player/engine'
+import type { ReplayGainTags } from '@/features/player/rules'
+import type { DevicePrefs } from '@/features/transcode/api'
+
+import { createStoredValue } from './store'
+
+/** A Cloudflare Access service token, for a server behind Access. */
+export interface AccessKey {
+  id: string
+  secret: string
+}
+
+/** What the native player and Android Auto need to reach the server on their own. */
+export interface NativeSession {
+  serverUrl: string | null
+  /** A device token (never a session token), kept in Android encrypted storage. */
+  token: string | null
+  /** Kept in the same encrypted storage. Always null outside the Android app. */
+  access: AccessKey | null
+  prefs: DevicePrefs
+  /** The signed-in profile, once known: changes made offline wait for each profile apart. */
+  profile?: number | null
+}
+
+/** What the service is playing, for a web view that starts while music plays (queue sync). */
+export interface NativeState {
+  key: string | null
+  position: number
+  status: EngineStatus
+}
+
+export interface NativeNetwork {
+  online: boolean
+  /** Mobile data or another network paid by use (the "mobile data only" transcode policy). */
+  metered: boolean
+}
+
+/** A track as the web app passes it to a download: a track row plus what the download will be. */
+export interface DownloadTrack {
+  id: number
+  title: string | null
+  file_name: string
+  artist: string | null
+  album: string | null
+  album_id: number | null
+  duration: number | null
+  has_art: boolean
+  format: string
+  rating?: number | null
+  /** "Original · FLAC 16/44.1" or "Transcoded · FLAC → Opus 160 kbps". */
+  label: string
+}
+
+export interface DownloadCollection {
+  kind: 'album' | 'playlist'
+  id: number
+  title: string
+  subtitle?: string | null
+}
+
+export type DownloadState = 'queued' | 'downloading' | 'done' | 'failed' | 'paused' | 'missing'
+
+export interface DownloadedTrack extends DownloadTrack {
+  transcoded: boolean
+  state: DownloadState
+  /** Percent, 0..100. */
+  progress: number
+  bytes: number
+}
+
+export interface DownloadList {
+  tracks: DownloadedTrack[]
+  collections: {
+    kind: 'album' | 'playlist' | 'tracks'
+    id: number
+    title: string
+    subtitle: string | null
+    tracks: number[]
+  }[]
+  bytes: number
+  freeBytes: number
+  wifiOnly: boolean
+  /** Downloads wait for Wi-Fi (or any network). */
+  waitingForNetwork: boolean
+}
+
+export interface LocalSource {
+  url: string
+  label: string
+  transcoded: boolean
+  duration: number | null
+  replaygain: ReplayGainTags | null
+}
+
+export interface NativeCast {
+  state: 'unavailable' | 'no-devices' | 'not-connected' | 'connecting' | 'connected'
+  device: string | null
+}
+
+export interface KrillPlayerPlugin {
+  getSession(): Promise<NativeSession>
+  setSession(session: NativeSession): Promise<void>
+  /** Signing in with a fingerprint or face (lib/biometrics.ts). `problem`: why not, or null. */
+  biometricStatus(): Promise<{ problem: string | null }>
+  biometricCreate(options: { id: string }): Promise<{ publicKey: string }>
+  biometricSign(options: { id: string; challenge: string }): Promise<{ signature: string }>
+  biometricDelete(options: { id: string }): Promise<void>
+  /** Whether a mix picked in Android Auto may open in SoundCloud, Mixcloud or YouTube Music, and
+   * Android's page where the user allows it. */
+  carMixes(): Promise<{ allowed: boolean }>
+  allowCarMixes(): Promise<void>
+  /** The app without a server: its stations and mixes (JSON lists), for Android Auto. */
+  setLocal(options: { stations: string; mixes: string }): Promise<void>
+  loadSource(options: { source: EngineSource; autoplay: boolean; startAt: number }): Promise<void>
+  /** The next track and the ones after it. `after`: the item they follow, so a list made before the
+   * player moved on is ignored. */
+  setNext(options: {
+    source: EngineSource | null
+    later: EngineSource[]
+    after: string | null
+  }): Promise<void>
+  play(): Promise<void>
+  pause(): Promise<void>
+  stop(): Promise<void>
+  seek(options: { seconds: number }): Promise<void>
+  setGain(options: { key: string; gain: number }): Promise<void>
+  /** Linear 0..1, already shaped and muted by the engine. */
+  setVolume(options: { volume: number }): Promise<void>
+  /** Kept on the phone, so it also applies to what Android Auto plays (M14). Null is off. */
+  setEqualizer(options: { curve: { preamp: number; gains: number[] } | null }): Promise<void>
+  getState(): Promise<NativeState>
+  getNetwork(): Promise<NativeNetwork>
+  download(options: {
+    tracks: DownloadTrack[]
+    transcoded: boolean
+    collection?: DownloadCollection
+  }): Promise<void>
+  getDownloads(): Promise<DownloadList>
+  removeDownloads(options: { collection?: { kind: string; id: number }; trackIds?: number[] }): Promise<void>
+  removeAllDownloads(): Promise<void>
+  setWifiOnly(options: { wifiOnly: boolean }): Promise<void>
+  /** Saves a file from the server in the phone's Downloads folder (Android's own downloader). */
+  saveFile(options: { url: string; name: string }): Promise<void>
+  /** The image on Android's clipboard, which a web view may not read; null when it holds none. */
+  readClipboardImage(): Promise<{ image: { type: string; data: string } | null }>
+  localSource(options: { trackId: number }): Promise<{ source: LocalSource | null }>
+  /** A rating change to send now or when the server is reachable again (T11.4). */
+  queueChange(options: {
+    trackId: number
+    values: { rating?: number | null; loved?: boolean }
+    changedAt: string
+  }): Promise<void>
+  getPending(): Promise<{ count: number }>
+  /** What the phone keeps of the server it uses now: downloaded tracks, and plays and ratings of
+   * every profile not sent yet. */
+  getKept(): Promise<{ downloads: number; changes: number }>
+  /** Before going to another server: stops playing and removes all of that. */
+  leaveServer(): Promise<void>
+  /** Chromecast (decision 141): the Cast state, the device picker, and a live stream (radio). */
+  getCast(): Promise<NativeCast>
+  showCastDialog(): Promise<void>
+  castStream(options: {
+    url: string
+    title: string
+    subtitle: string | null
+    image: string | null
+    contentType: string
+  }): Promise<void>
+  addListener(event: 'engine', handler: (e: EngineEvent) => void): Promise<PluginListenerHandle>
+  addListener(event: 'network', handler: (e: NativeNetwork) => void): Promise<PluginListenerHandle>
+  addListener(event: 'downloads', handler: () => void): Promise<PluginListenerHandle>
+  addListener(event: 'pending', handler: (e: { count: number }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'cast', handler: (e: NativeCast) => void): Promise<PluginListenerHandle>
+  /** Text shared to Krill from another app; one shared before anything listens waits for it. */
+  addListener(event: 'shared', handler: (e: { text: string }) => void): Promise<PluginListenerHandle>
+}
+
+export const isNative = (): boolean => Capacitor.isNativePlatform()
+
+/** The Windows or Linux app (M12, lib/desktop.ts): Tauri, with the web player. */
+export const isDesktop = (): boolean => isTauri()
+
+/** What the desktop app runs on. */
+export const desktopSystem = () => (/Linux/.test(navigator.userAgent) ? 'Linux' : 'Windows')
+
+/** An app shell (Android, Windows or Linux) that keeps a device token outside the web view. */
+export const isAppShell = (): boolean => isNative() || isDesktop()
+
+export const KrillPlayer = registerPlugin<KrillPlayerPlugin>('KrillPlayer')
+
+/** A Storage that lives only in memory: on Android the token's real home is the keystore. */
+export function memoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  const m = new Map<string, string>()
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  }
+}
+
+/** The phone's network as Android reports it (kept up to date by `startNativeSession`). */
+export const nativeNetwork = createStoredValue<NativeNetwork>(
+  'krill.network',
+  { online: true, metered: false },
+  memoryStorage(),
+)

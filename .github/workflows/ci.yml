@@ -1,0 +1,167 @@
+name: CI
+
+# Manual only (Actions > CI > Run workflow): the free Actions minutes are small, so CI runs when
+# asked, not on every push. Run the same checks locally (see CLAUDE.md Commands) before merging.
+# The Windows app is not built here until that client is worked on again.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: krill
+          POSTGRES_PASSWORD: krill
+          POSTGRES_DB: krill
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U krill"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://krill:krill@localhost:5432/krill_test
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      # pg_dump, pg_restore and psql 17 for the backup round-trip test (T13.1).
+      - name: Install ffmpeg and the PostgreSQL 17 client
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: uv sync --frozen
+      - run: uv run ruff check . ../scripts
+      - run: uv run ruff format --check . ../scripts
+      - run: uv run pyright
+      - run: uv run pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @krill/web lint
+      - run: pnpm --filter @krill/web typecheck
+      - run: pnpm --filter @krill/web test
+
+  e2e:
+    # Playwright with axe in both modes (T3.10), against a throwaway database and the
+    # generated test library.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: krill
+          POSTGRES_PASSWORD: krill
+          POSTGRES_DB: krill
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U krill"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql+asyncpg://krill:krill@localhost:5432/krill_e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: uv sync --frozen --project server
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @krill/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @krill/web e2e
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-results
+          path: web/test-results
+
+  security:
+    # Dependency audits and secret scanning (T13.3). The scanners run here and look advisories
+    # up by package name and version; no source code leaves the runner.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Secret scan of the whole history (gitleaks)
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner --verbose
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Python packages (pip-audit)
+        working-directory: server
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: npm packages (pnpm audit, high and critical)
+        run: pnpm audit --audit-level high
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Rust crates (cargo audit)
+        working-directory: apps/windows/src-tauri
+        run: cargo audit
+
+  api-client:
+    # Fails when the committed TypeScript client is out of date with the FastAPI schema.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm generate:api
+      - run: git diff --exit-code packages/api-client
+
+  docker:
+    # Build only; tagged releases push the image (release.yml).
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          tags: ghcr.io/c77xa7/krill:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Krill, step by step</title>
+<meta name="description" content="How to put Krill on a Windows PC with Docker, in five plain steps with pictures.">
+<link rel="canonical" href="https://krillfm.cc/install">
+<meta property="og:title" content="Install Krill, step by step">
+<meta property="og:image" content="https://krillfm.cc/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#C6FF00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="install.js" type="module"></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="wordmark" viewBox="15 5 380 135">
+    <path d="M24 14V106M68 44L42 66C36 72 40 78 48 74C70 62 66 106 92 106H104" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(68 44) rotate(-40)">
+      <path d="M20 0H42" stroke="currentColor" stroke-width="10"/>
+      <path d="M45 0H50" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+      <rect class="plug-body" x="-4" y="-13" width="28" height="26" rx="4"/>
+    </g>
+    <path transform="translate(16.73 15.68) scale(.86)" d="M130 38.6V112M130 74C130 52 143 41.15 159.75 41.15C166.5 41.15 172.5 42.6 178 45.4M200 43.25H231.2V107.35M199.1 107.35H263.7M231.2 8.4V24M286.8 13.05H318V107.35M285.9 107.35H350.5M373.6 13.05H404.8V107.35M372.7 107.35H437.3" fill="none" stroke="currentColor" stroke-width="9.3"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="index.html" aria-label="Krill, home page"><svg aria-hidden="true"><use href="#wordmark"/></svg></a>
+  <a class="btn small" href="#help">Stuck?</a>
+</header>
+
+<main id="main">
+<section class="intro">
+  <div class="wrap">
+    <h1>Install Krill, one step at a time</h1>
+    <p class="lead">There are five steps. Do them in order and tick each one when it’s done. This page remembers your ticks, so you can restart the PC and carry on.</p>
+    <div class="btns"><a class="btn dark" href="#step1">Start with step 1</a><button class="btn" type="button" id="print">Print these steps</button></div>
+    <h2>What you need</h2>
+    <ul class="pills"><li>A PC with Windows 10 or 11</li><li>Your music, in a folder on that PC</li><li>The internet</li></ul>
+  </div>
+</section>
+
+<section class="steps-wrap">
+<ol class="steps wrap">
+
+<li id="step1">
+  <span class="no" aria-hidden="true">1</span>
+  <div class="do">
+    <h2>Install Docker Desktop</h2>
+    <p>Docker is a free program for home use. Krill runs inside it.</p>
+    <ol>
+      <li>Press this button. Docker’s own website opens.<br><a class="btn" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Go to Docker’s website</a></li>
+      <li>Choose <b>Download for Windows</b>. If it offers two kinds, take <b>AMD64</b>.</li>
+      <li>Open the file you downloaded. Press <b>Yes</b>, then <b>OK</b>. Leave the ticks as they are.</li>
+      <li>If it asks you to restart the PC, do that now. Then come back to this page.</li>
+      <li>Open <b>Docker Desktop</b> from the Start menu. Press <b>Accept</b>. If it asks you to sign in, press <b>Skip</b>.</li>
+      <li>Wait until the bottom left corner says <b>Engine running</b>.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" value="1"> Step 1 is done</label>
+  </div>
+  <div class="see"><div class="win-mock" role="img" aria-label="A drawing of the Docker Desktop window. The bottom left corner says Engine running."><div class="bar"><b>Docker Desktop</b><i></i><i></i><i></i></div><div class="body dock"><span></span><span></span><span></span></div><div class="status"><em>Engine running</em></div></div></div>
+</li>
+
+<li id="step2">
+  <span class="no" aria-hidden="true">2</span>
+  <div class="do">
+    <h2>Download Krill</h2>
+    <ol>
+      <li>Press this button. A file called <b>Krill-Server</b> is saved in your Downloads folder.<br><a class="btn" href="https://github.com/c77Xa7/krill/releases/latest/download/Krill-Server.zip">Download Krill</a></li>
+      <li>Open your <b>Downloads</b> folder.</li>
+      <li>Press the <b>right</b> mouse button on Krill-Server. Choose <b>Extract All</b>, then press <b>Extract</b>.</li>
+      <li>A new folder opens. Move that folder somewhere it can stay, such as Documents. Krill keeps its settings there, so don’t delete it.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" value="2"> Step 2 is done</label>
+  </div>
+  <div class="see"><div class="win-mock" role="img" aria-label="A drawing of the Downloads folder. A menu is open on Krill-Server and Extract All is marked."><div class="bar"><b>Downloads</b><i></i><i></i><i></i></div><div class="body files"><p><span class="zip"></span>Krill-Server</p><ul><li>Open</li><li class="pick">Extract All…</li><li>Copy</li><li>Delete</li></ul></div></div></div>
+</li>
+
+<li id="step3">
+  <span class="no" aria-hidden="true">3</span>
+  <div class="do">
+    <h2>Run Setup Krill</h2>
+    <ol>
+      <li>In that folder, double-click <b>Setup Krill</b>.</li>
+      <li>If Windows asks whether you’re sure, press <b>Run</b>. If you see a blue box instead, press <b>More info</b>, then <b>Run anyway</b>.</li>
+      <li>Krill asks where your music is. Click your music folder, then <b>OK</b>.</li>
+      <li>Krill asks for a backup folder. Press <b>Make New Folder</b>, give it a name such as Krill backups, then <b>OK</b>. A second drive is best, if you have one.</li>
+      <li>Wait while Krill is downloaded. When it’s ready, your web browser opens.</li>
+      <li>Leave the black window open. You need its <b>setup code</b> next.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" value="3"> Step 3 is done</label>
+  </div>
+  <div class="see"><div class="win-mock" role="img" aria-label="A drawing of the setup window. Near the end it says: Krill is running, and Setup code K7QM-2XDA."><div class="bar"><b>Setup Krill</b><i></i><i></i><i></i></div><div class="body term"><p class="g">Krill setup</p><p class="c">Choose the folder your music is in.</p><p>Music: D:/Music</p><p>Backups: E:/Krill backups</p><p class="c">Downloading Krill.</p><p class="c">Starting Krill.</p><p class="g">Krill is running at http://localhost:4747</p><p class="g code">Setup code: K7QM-2XDA</p></div></div><p class="cap">Your setup code will be different from this one.</p></div>
+</li>
+
+<li id="step4">
+  <span class="no" aria-hidden="true">4</span>
+  <div class="do">
+    <h2>Make your account</h2>
+    <ol>
+      <li>In the web browser, Krill shows its own address. Press <b>Continue</b>.</li>
+      <li>Type the <b>setup code</b> from the black window.</li>
+      <li>Choose a <b>username</b>, such as your first name.</li>
+      <li>Choose a <b>password</b> and type it twice. Write it down and keep it somewhere safe.</li>
+      <li>Press <b>Create account</b>. You can close the black window now.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" value="4"> Step 4 is done</label>
+  </div>
+  <div class="see"><div class="frame"><img src="img/i-account-1000.webp" width="1000" height="1759" loading="lazy" alt="Krill’s Create the Owner Account page, with boxes for the setup code, a username and a password typed twice."></div></div>
+</li>
+
+<li id="step5">
+  <span class="no" aria-hidden="true">5</span>
+  <div class="do">
+    <h2>Show Krill your music</h2>
+    <ol>
+      <li>Press the <b>☰</b> button at the top right, then <b>Settings</b>.</li>
+      <li>Press <b>Library</b>.</li>
+      <li>Under Library Folders, press <b>Add folder</b>. Then press <b>Add this folder</b>.</li>
+      <li>Under Scanning, press <b>Rescan now</b>. A big collection takes a while. You can leave it to work.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" value="5"> Step 5 is done</label>
+  </div>
+  <div class="see"><div class="frame"><img src="img/i-folder-1000.webp" width="1000" height="889" loading="lazy" alt="Krill’s Add a Library Folder window, with the Add this folder button at the bottom."></div></div>
+</li>
+</ol>
+</section>
+
+<section class="done">
+  <div class="wrap split">
+    <div class="copy">
+      <h2>That’s it. Play something.</h2>
+      <p id="left" role="status">Press an album, then Play.</p>
+      <dl class="after">
+        <div><dt>To open Krill again</dt><dd>Type <b>localhost:4747</b> at the top of your web browser, where addresses go.</dd></div>
+        <div><dt>To start Krill with the PC</dt><dd>In Docker Desktop, press the cog. Tick <b>Start Docker Desktop when you sign in to your computer</b>, then press <b>Apply</b>.</dd></div>
+        <div><dt>To update Krill</dt><dd>Double-click <b>Setup Krill</b> again. Your settings stay as they are.</dd></div>
+      </dl>
+    </div>
+    <div class="frame power"><img src="img/albums-1000.webp" srcset="img/albums-1000.webp 1000w, img/albums-2000.webp 2000w" sizes="(min-width: 960px) 620px, 94vw" width="1000" height="625" loading="lazy" alt="Krill’s album grid, full of covers, with a song playing."></div>
+  </div>
+</section>
+
+<section class="help" id="help">
+  <div class="wrap">
+    <h2>If you get stuck</h2>
+    <div class="qa">
+      <details><summary>Docker says virtualisation is off</summary><p>This is a switch inside the PC itself, and every make hides it somewhere else. Follow <a href="https://support.microsoft.com/windows/enable-virtualization-on-windows-c5578302-6e43-4b4b-a449-8ced115f58e1">Microsoft’s guide to turning it on</a>, or ask someone who is comfortable with computers to do this one part.</p></details>
+      <details><summary>I closed the window before I saw the setup code</summary><p>Double-click <b>Setup Krill</b> again. It shows the same code until your account is made.</p></details>
+      <details><summary>Setup says my folder is on the network</summary><p>Krill needs music that is on this PC or on a drive plugged into it. Copy the music there, run <b>Setup Krill</b> again and choose that folder.</p></details>
+      <details><summary>Krill won’t open after I restarted the PC</summary><p>Open <b>Docker Desktop</b> and wait until the bottom left corner says <b>Engine running</b>. Give it a minute, then try again.</p></details>
+      <details><summary>I want Krill on my phone or another computer</summary><p>That takes a little more setting up, so that it’s safe away from home. The <a href="https://github.com/c77Xa7/krill/blob/main/docs/install.md">full guide</a> covers it.</p></details>
+      <details><summary>I have a Mac or Linux</summary><p>Krill runs there with Docker too, but without the setup window. Follow the <a href="https://github.com/c77Xa7/krill#quick-start">quick start on GitHub</a>.</p></details>
+      <details><summary>Something else went wrong</summary><p><a href="https://github.com/c77Xa7/krill/issues">Describe it on GitHub</a> and copy in the last lines from the black window. Leave out the setup code. You need a free GitHub account.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="foot" aria-label="Footer"><a href="index.html">What Krill does</a><a href="index.html#get">Apps</a><a href="https://github.com/c77Xa7/krill">GitHub</a></nav>
+    <p class="small">Your ticks are kept in this browser only.</p>
+  </div>
+</footer>
+</body>
+</html>

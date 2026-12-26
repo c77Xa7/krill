@@ -1,0 +1,19 @@
+{
+  "name": "@krill/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "generate": "uv run --directory ../../server python -m app.openapi > openapi.json && openapi-typescript openapi.json -o src/schema.ts && prettier --write src/schema.ts openapi.json"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.0"
+  }
+}

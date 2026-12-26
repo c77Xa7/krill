@@ -1,0 +1,206 @@
+import { axe, expect, PASSWORD, test, USERNAME } from './fixtures'
+
+// M12: the web app as the Windows app sees it. Tauri is faked in the page: its commands are
+// recorded, and "Credential Manager" is kept in sessionStorage so it survives a reload. The real
+// shell (apps/windows) is built and unit-tested in CI only.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    const calls: [string, unknown][] = []
+    w.__calls = calls
+    w.isTauri = true
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+      transformCallback: () => 0,
+      invoke: async (cmd: string, args: Record<string, unknown>) => {
+        calls.push([cmd, args])
+        switch (cmd) {
+          case 'get_session':
+            return JSON.parse(sessionStorage.getItem('fake.credman') ?? '{"serverUrl":null,"token":null}')
+          case 'set_session': {
+            const s = args.session as { serverUrl: string | null; token: string | null }
+            if (s.token)
+              sessionStorage.setItem(
+                'fake.credman',
+                JSON.stringify({ serverUrl: s.serverUrl, token: s.token }),
+              )
+            else sessionStorage.removeItem('fake.credman')
+            return null
+          }
+          case 'cast_start':
+            return [{ type: 'devices', devices: [] }]
+          case 'plugin:app|version':
+            return '0.1.0'
+          case 'plugin:autostart|is_enabled':
+            return sessionStorage.getItem('fake.autostart') === 'on'
+          case 'plugin:autostart|enable':
+            sessionStorage.setItem('fake.autostart', 'on')
+            return null
+          case 'plugin:autostart|disable':
+            sessionStorage.removeItem('fake.autostart')
+            return null
+          default:
+            return null
+        }
+      },
+    }
+  })
+})
+
+const calls = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => (window as unknown as { __calls: [string, unknown][] }).__calls.map(([c]) => c))
+
+test('connects over HTTP after the warning, keeps a device token and signs out', async ({
+  page,
+  request,
+  token,
+}) => {
+  const auth = { Authorization: `Bearer ${token}` }
+  await page.goto('/')
+  // The app's own page is local; the server it reaches over http:// is what gets the warning.
+  const address = page.getByLabel('Server address')
+  await expect(address).toHaveValue('')
+  await address.fill(new URL(page.url()).origin)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('alert')).toContainText('Insecure connection.')
+  expect(await axe(page)).toEqual([])
+  await page.getByRole('button', { name: 'Connect anyway over HTTP' }).click()
+
+  await page.getByLabel('Username').fill(USERNAME)
+  await page.getByRole('textbox', { name: 'Password or PIN' }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Insecure connection.' })).toBeVisible()
+
+  // The session became a device token named for Windows, kept outside the web view.
+  const devices = await (await request.get('/api/auth/device-tokens', { headers: auth })).json()
+  expect(devices.map((d: { name: string }) => d.name)).toContain('Krill for Windows')
+  const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fake.credman') ?? 'null'))
+  expect(saved.serverUrl).toBe(new URL(page.url()).origin)
+  expect(saved.token).toBeTruthy()
+  expect(await page.evaluate(() => localStorage.getItem('krill.token'))).toBeNull()
+
+  // Started again: signed in from "Credential Manager".
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible()
+
+  // Settings → Windows app.
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Apps and Services' }).click()
+  const section = page.getByRole('dialog', { name: 'Apps and Services' })
+  await expect(section).toContainText('Krill for Windows 0.1.0')
+  await section.getByLabel('Start with Windows').check()
+  await expect(section.getByLabel('Start with Windows')).toBeChecked()
+  await section.getByLabel('Minimise to the notification area').check()
+  expect(await calls(page)).toEqual(
+    expect.arrayContaining(['plugin:autostart|enable', 'set_minimise_to_tray']),
+  )
+  const last = await page.evaluate(() =>
+    (window as unknown as { __calls: [string, { enabled?: boolean }][] }).__calls
+      .filter(([c]) => c === 'set_minimise_to_tray')
+      .at(-1),
+  )
+  expect(last?.[1].enabled).toBe(true)
+  expect(await axe(page)).toEqual([])
+
+  // Signing out revokes the device token and clears the stored one.
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByLabel('Username')).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('fake.credman'))).toBeNull()
+  const after = await (await request.get('/api/auth/device-tokens', { headers: auth })).json()
+  expect(after.map((d: { name: string }) => d.name)).not.toContain('Krill for Windows')
+})
+
+test('on Linux it calls itself Krill for Linux', async ({ page, token, baseURL }) => {
+  await page.addInitScript(
+    ([url, tok]) => {
+      Object.defineProperty(navigator, 'userAgent', {
+        value: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15',
+      })
+      sessionStorage.setItem('fake.credman', JSON.stringify({ serverUrl: url, token: tok }))
+    },
+    [baseURL, token],
+  )
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Apps and Services' }).click()
+  const section = page.getByRole('dialog', { name: 'Apps and Services' })
+  await expect(section).toContainText('Krill for Linux 0.1.0')
+  await expect(section.getByLabel('Start when you sign in')).toBeVisible()
+  await expect(section).not.toContainText('Start with Windows')
+})
+
+// Decision 210: the apps without a server. Nothing may be asked of a Krill server then.
+test('goes on without a server, then brings its stations along to one', async ({ page, request, token }) => {
+  const asked: string[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) asked.push(r.url())
+  })
+  await page.route('https://itunes.apple.com/**', (r) =>
+    r.fulfill({
+      json: {
+        feed: {
+          entry: {
+            'im:name': { label: 'Night Bus' },
+            'im:artist': { label: 'Wren Saito' },
+            'im:releaseDate': { label: `${new Date().toISOString().slice(0, 10)}T00:00:00-07:00` },
+            id: { label: 'https://music.apple.com/gb/album/1' },
+          },
+        },
+      },
+    }),
+  )
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'No server?' })).toBeVisible()
+  expect(await axe(page)).toEqual([])
+  await page.getByRole('button', { name: 'Go on without a server' }).click()
+
+  const tabs = page.getByRole('navigation', { name: 'Library views' })
+  await expect(tabs.getByRole('link')).toHaveText(['Radio', 'Mixes', 'New Releases'])
+  await expect(page.getByRole('heading', { name: 'No stations yet' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add station' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a Station' })
+  await dialog.getByRole('button', { name: 'Enter a stream address instead' }).click()
+  await dialog.getByLabel('Name', { exact: true }).fill('Pocket FM')
+  await dialog.getByLabel('Stream address').fill('http://stream.example/pocket')
+  await dialog.getByRole('button', { name: 'Add station' }).click()
+  await expect(page.getByRole('list', { name: 'Stations' })).toContainText('Pocket FM')
+  expect(await axe(page)).toEqual([])
+
+  await tabs.getByRole('link', { name: 'New Releases' }).click()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('list', { name: 'New Releases' })).toContainText('Night Bus')
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Connect a server' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rescan' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Appearance' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'File Management' })).toHaveCount(0)
+  expect(await axe(page)).toEqual([])
+  // Still so after a restart.
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Connect a Server' })).toBeVisible()
+  expect(asked).toEqual([])
+
+  await page.getByRole('link', { name: 'Connect a Server' }).click()
+  await page.getByLabel('Server address').fill(new URL(page.url()).origin)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Connect anyway over HTTP' }).click()
+  await page.getByLabel('Username').fill(USERNAME)
+  await page.getByRole('textbox', { name: 'Password or PIN' }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  const offer = page.getByRole('dialog', { name: 'Bring Your Stations and Mixes?' })
+  await expect(offer).toContainText('1 station and 0 mixes')
+  await offer.getByRole('button', { name: 'Copy them' }).click()
+  await expect(offer).toBeHidden()
+  const headers = { Authorization: `Bearer ${token}` }
+  const rows = (await (await request.get('/api/radio/stations', { headers })).json()) as {
+    id: number
+    name: string
+  }[]
+  const copied = rows.filter((s) => s.name === 'Pocket FM')
+  expect(copied).toHaveLength(1)
+  await request.delete(`/api/radio/stations/${copied[0].id}`, { headers })
+})

@@ -1,0 +1,114 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--directory",
+        "server",
+        "uvicorn",
+        "app.main:app",
+        "--port",
+        "4747",
+        "--reload"
+      ],
+      "port": 4747
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "web",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "test-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "server",
+        "python",
+        "scripts/e2e_server.py",
+        "--port",
+        "4751"
+      ],
+      "port": 4751
+    },
+    {
+      "name": "test-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "web",
+        "exec",
+        "vite",
+        "--port",
+        "5176",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5176,
+      "env": {
+        "KRILL_API": "http://127.0.0.1:4751"
+      }
+    },
+    {
+      "name": "demo-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "server",
+        "python",
+        "scripts/e2e_server.py",
+        "--port",
+        "4761",
+        "--database-url",
+        "postgresql+asyncpg://krill:krill@localhost:5434/krill_demo",
+        "--library",
+        "website/shots/out/library"
+      ],
+      "port": 4761
+    },
+    {
+      "name": "demo-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "web",
+        "exec",
+        "vite",
+        "--port",
+        "5186",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5186,
+      "env": {
+        "KRILL_API": "http://127.0.0.1:4761"
+      }
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5190",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "website/public"
+      ],
+      "port": 5190
+    }
+  ]
+}

@@ -1,0 +1,471 @@
+/**
+ * The `Player` (T6.2): the only thing the UI talks to. It owns the queue, asks the server for
+ * stream links, drives an `Engine`, counts plays and skips, and keeps the queue per device.
+ */
+import type { Engine, EngineEvent, EngineSource, EngineStatus } from '@/features/player/engine'
+import { cleanSettings, engineCurve, type EqSettings } from '@/features/player/eq'
+import * as Q from '@/features/player/queue'
+import {
+  ListenTracker,
+  defaultReplayGain,
+  replayGainFactor,
+  type ReplayGainSettings,
+  type ReplayGainTags,
+} from '@/features/player/rules'
+
+export interface SourceInfo {
+  transcoded: boolean
+  label: string
+}
+
+export interface StreamInfo {
+  url: string
+  expires_at: string
+  duration: number | null
+  source: SourceInfo
+  replaygain: ReplayGainTags
+  /** For a Chromecast (decision 141); downloaded tracks have none. */
+  content_type?: string
+  cast_url?: string
+  art_url?: string
+}
+
+export interface PlayerApi {
+  streamInfo(trackId: number): Promise<StreamInfo>
+  reportPlay(trackId: number, kind: 'play' | 'skip', seconds: number): Promise<void>
+}
+
+export interface PlayerStorage {
+  load(): SavedPlayer | null
+  save(s: SavedPlayer): void
+}
+
+export interface SavedPlayer {
+  queue: Q.QueueState
+  position: number
+  volume: number
+  muted: boolean
+  replayGain: ReplayGainSettings
+  equalizer?: EqSettings
+}
+
+export interface PlayerState {
+  queue: Q.QueueState
+  status: EngineStatus
+  position: number
+  duration: number | null
+  source: SourceInfo | null
+  volume: number
+  muted: boolean
+  replayGain: ReplayGainSettings
+  equalizer: EqSettings
+  error: string | null
+}
+
+export interface Player {
+  getState(): PlayerState
+  subscribe(listener: () => void): () => void
+  playTracks(tracks: Q.PlayableTrack[], start?: number): Promise<void>
+  add(tracks: Q.PlayableTrack[]): void
+  playNext(tracks: Q.PlayableTrack[]): void
+  remove(keys: string[]): void
+  move(key: string, to: number): void
+  clear(): void
+  jumpTo(key: string): Promise<void>
+  play(): Promise<void>
+  pause(): void
+  toggle(): Promise<void>
+  seek(seconds: number): void
+  next(): Promise<void>
+  previous(): Promise<void>
+  setShuffle(on: boolean): void
+  setRepeat(r: Q.Repeat): void
+  setVolume(v: number): void
+  setMuted(m: boolean): void
+  setReplayGain(s: ReplayGainSettings): void
+  /** This device's equalizer (M14). */
+  setEqualizer(s: EqSettings): void
+  /** Transcode settings changed: later tracks get new stream links. The playing one carries on. */
+  reloadStreams(): void
+}
+
+const REFRESH_MS = 10 * 60 * 1000 // fetch a new link when the old one has less than this left
+
+export class QueuePlayer implements Player {
+  private state: PlayerState
+  private listeners = new Set<() => void>()
+  private infos = new Map<number, Promise<StreamInfo>>()
+  private tracker: ListenTracker | null = null
+  private loadedKey: string | null = null
+  private lastSaved = 0
+  private prepared = 0
+
+  private engine: Engine
+  private api: PlayerApi
+  private storage: PlayerStorage
+  private random: () => number
+
+  constructor(engine: Engine, api: PlayerApi, storage: PlayerStorage, random: () => number = Math.random) {
+    this.engine = engine
+    this.api = api
+    this.storage = storage
+    this.random = random
+    const saved = storage.load()
+    this.state = {
+      queue: saved?.queue ?? Q.emptyQueue,
+      status: 'stopped',
+      position: saved?.position ?? 0,
+      duration: null,
+      source: null,
+      volume: saved?.volume ?? 1,
+      muted: saved?.muted ?? false,
+      replayGain: saved?.replayGain ?? defaultReplayGain,
+      equalizer: cleanSettings(saved?.equalizer),
+      error: null,
+    }
+    this.state.duration = Q.current(this.state.queue)?.track.duration ?? null
+    engine.setVolume(this.state.volume)
+    engine.setMuted(this.state.muted)
+    engine.setEqualizer(engineCurve(this.state.equalizer))
+    engine.listen((e) => this.onEngine(e))
+    void engine.attach?.().then(
+      (s) => s && this.attached(s.key, s.position, s.status),
+      () => undefined,
+    )
+  }
+
+  /** The engine was already playing an item of the saved queue (queue sync, T11.1). */
+  private attached(key: string | null, position: number, status: EngineStatus) {
+    if (!key || this.loadedKey) return
+    const queue = Q.jump(this.state.queue, key)
+    if (Q.current(queue)?.key !== key) return
+    this.loadedKey = key
+    this.startTracking(queue)
+    this.set({ queue, position, status, duration: Q.current(queue)?.track.duration ?? null })
+    void this.refreshSource(queue)
+    this.prepareNext()
+  }
+
+  getState = () => this.state
+  subscribe = (l: () => void) => {
+    this.listeners.add(l)
+    return () => void this.listeners.delete(l)
+  }
+
+  private set(patch: Partial<PlayerState>, save = true) {
+    this.state = { ...this.state, ...patch }
+    this.listeners.forEach((l) => l())
+    if (save) this.persist()
+  }
+
+  private persist() {
+    const s = this.state
+    this.lastSaved = Date.now()
+    this.storage.save({
+      queue: s.queue,
+      position: s.position,
+      volume: s.volume,
+      muted: s.muted,
+      replayGain: s.replayGain,
+      equalizer: s.equalizer,
+    })
+  }
+
+  // --- stream links --------------------------------------------------------------------
+
+  private info(trackId: number): Promise<StreamInfo> {
+    const cached = this.infos.get(trackId)
+    if (cached) return cached
+    const p = this.api.streamInfo(trackId)
+    this.infos.set(trackId, p)
+    p.then(
+      (i) => {
+        const ttl = Date.parse(i.expires_at) - Date.now() - REFRESH_MS
+        setTimeout(() => this.infos.get(trackId) === p && this.infos.delete(trackId), Math.max(0, ttl))
+      },
+      () => this.infos.delete(trackId),
+    )
+    return p
+  }
+
+  private async source(item: Q.QueueItem): Promise<{ src: EngineSource; info: StreamInfo }> {
+    const info = await this.info(item.track.id)
+    return {
+      info,
+      src: {
+        key: item.key,
+        trackId: item.track.id,
+        url: info.url,
+        duration: info.duration ?? item.track.duration,
+        gain: replayGainFactor(info.replaygain, this.state.replayGain),
+        contentType: info.content_type,
+        castUrl: info.cast_url,
+        meta: {
+          title: item.track.title ?? item.track.file_name,
+          artist: item.track.artist,
+          album: item.track.album,
+          artTrackId: item.track.has_art ? item.track.id : null,
+          badge: info.source.transcoded ? info.source.label : null,
+          artUrl: item.track.has_art ? info.art_url : null,
+        },
+      },
+    }
+  }
+
+  // --- engine --------------------------------------------------------------------------
+
+  private onEngine(e: EngineEvent) {
+    switch (e.type) {
+      case 'time': {
+        if (this.tracker?.tick(e.position)) this.report('play', this.tracker)
+        this.set({ position: e.position }, Date.now() - this.lastSaved > 5000)
+        break
+      }
+      case 'status':
+        if (e.status !== 'playing') this.tracker?.reset()
+        this.set({ status: e.status }, false)
+        break
+      case 'advanced': {
+        // Already on it, and it does not repeat: said twice. Following it again would put the time
+        // back to 0:00 and hand the engine its next track again, over and over.
+        const next = Q.peekNext(this.state.queue)
+        if (e.key === this.loadedKey && (next === null || this.state.queue.items[next].key !== e.key)) break
+        const q = Q.advance(this.state.queue)
+        const queue = q && Q.current(q)?.key === e.key ? q : Q.jump(this.state.queue, e.key)
+        this.loadedKey = e.key
+        this.startTracking(queue)
+        this.set({ queue, position: 0, duration: Q.current(queue)?.track.duration ?? null })
+        void this.refreshSource(queue)
+        this.prepareNext()
+        break
+      }
+      case 'ended': {
+        const q = Q.advance(this.state.queue)
+        this.loadedKey = null
+        if (q) void this.start(q, true)
+        else this.set({ position: 0, status: 'stopped' })
+        break
+      }
+      case 'error':
+        this.set({ error: e.message }, false)
+        break
+      case 'remote':
+        void (e.action === 'previous' ? this.previous() : this.next())
+        break
+      case 'relink':
+        this.infos.clear()
+        if (this.loadedKey) this.prepareNext()
+        break
+    }
+  }
+
+  private startTracking(q: Q.QueueState) {
+    const cur = Q.current(q)
+    this.tracker = cur ? new ListenTracker(cur.track.id, cur.track.duration) : null
+  }
+
+  private report(kind: 'play' | 'skip', t: ListenTracker) {
+    void this.api.reportPlay(t.trackId, kind, Math.round(t.listened * 10) / 10).catch(() => undefined)
+  }
+
+  /** The user left the current track early: count a skip. */
+  private leaving() {
+    if (this.tracker?.isSkip()) this.report('skip', this.tracker)
+    this.tracker = null
+  }
+
+  private async refreshSource(q: Q.QueueState) {
+    const cur = Q.current(q)
+    if (!cur) return
+    try {
+      const { info } = await this.source(cur)
+      if (Q.current(this.state.queue)?.key === cur.key) this.set({ source: info.source }, false)
+    } catch {
+      // the label is optional
+    }
+  }
+
+  private prepareNext() {
+    const items = Q.upcoming(this.state.queue, this.engine.ahead ?? 1)
+    const turn = ++this.prepared
+    if (!items.length) {
+      this.engine.setNext(null)
+      return
+    }
+    void Promise.all(
+      items.map((i) =>
+        this.source(i).then(
+          ({ src }) => src,
+          () => null,
+        ),
+      ),
+    ).then((srcs) => {
+      if (turn !== this.prepared || Q.upcoming(this.state.queue, 1)[0]?.key !== items[0].key) return
+      const failed = srcs.indexOf(null) // no gaps: the tracks before the first one without a link
+      const [next, ...later] = (failed < 0 ? srcs : srcs.slice(0, failed)) as EngineSource[]
+      this.engine.setNext(next ?? null, later)
+    })
+  }
+
+  private async start(queue: Q.QueueState, autoplay: boolean, startAt = 0) {
+    const cur = Q.current(queue)
+    this.startTracking(queue)
+    this.set({ queue, position: startAt, duration: cur?.track.duration ?? null, error: null })
+    if (!cur) {
+      this.loadedKey = null
+      this.engine.stop()
+      return
+    }
+    this.set({ status: 'loading' }, false)
+    try {
+      const { src, info } = await this.source(cur)
+      if (Q.current(this.state.queue)?.key !== cur.key) return
+      this.loadedKey = cur.key
+      this.set({ source: info.source, duration: src.duration }, false)
+      await this.engine.load(src, { autoplay, startAt })
+      this.prepareNext()
+    } catch (e) {
+      this.set(
+        { status: 'stopped', error: e instanceof Error ? e.message : 'Couldn’t play this track.' },
+        false,
+      )
+    }
+  }
+
+  // --- Player --------------------------------------------------------------------------
+
+  async playTracks(tracks: Q.PlayableTrack[], start = 0) {
+    this.leaving()
+    await this.start(Q.setQueue(this.state.queue, tracks, start, this.random), true)
+  }
+
+  add(tracks: Q.PlayableTrack[]) {
+    const wasEmpty = this.state.queue.index < 0
+    this.set({ queue: Q.add(this.state.queue, tracks) })
+    if (wasEmpty) this.set({ position: 0, duration: Q.current(this.state.queue)?.track.duration ?? null })
+    this.prepareNext()
+  }
+
+  playNext(tracks: Q.PlayableTrack[]) {
+    this.set({ queue: Q.playNext(this.state.queue, tracks) })
+    this.prepareNext()
+  }
+
+  remove(keys: string[]) {
+    const before = Q.current(this.state.queue)?.key
+    const queue = Q.remove(this.state.queue, keys)
+    if (before && keys.includes(before)) {
+      this.leaving()
+      void this.start(queue, this.state.status === 'playing')
+    } else {
+      this.set({ queue })
+      this.prepareNext()
+    }
+  }
+
+  move(key: string, to: number) {
+    this.set({ queue: Q.move(this.state.queue, key, to) })
+    this.prepareNext()
+  }
+
+  clear() {
+    this.leaving()
+    this.loadedKey = null
+    this.engine.stop()
+    this.set({ queue: Q.clear(this.state.queue), position: 0, duration: null, source: null })
+  }
+
+  async jumpTo(key: string) {
+    this.leaving()
+    await this.start(Q.jump(this.state.queue, key), true)
+  }
+
+  async play() {
+    const cur = Q.current(this.state.queue)
+    if (!cur) return
+    if (this.loadedKey === cur.key) await this.engine.play()
+    else await this.start(this.state.queue, true, this.state.position)
+  }
+
+  pause() {
+    this.engine.pause()
+    this.persist()
+  }
+
+  async toggle() {
+    if (this.state.status === 'playing') this.pause()
+    else await this.play()
+  }
+
+  seek(seconds: number) {
+    this.tracker?.reset()
+    if (this.loadedKey) this.engine.seek(seconds)
+    this.set({ position: seconds })
+  }
+
+  async next() {
+    const q = Q.next(this.state.queue)
+    if (!q) return
+    this.leaving()
+    await this.start(q, this.state.status === 'playing' || this.state.status === 'loading')
+  }
+
+  async previous() {
+    if (this.state.position > 3) {
+      this.seek(0)
+      return
+    }
+    const q = Q.previous(this.state.queue)
+    if (q === this.state.queue) {
+      this.seek(0)
+      return
+    }
+    this.leaving()
+    await this.start(q, this.state.status === 'playing' || this.state.status === 'loading')
+  }
+
+  setShuffle(on: boolean) {
+    this.set({ queue: Q.setShuffle(this.state.queue, on, this.random) })
+    this.prepareNext()
+  }
+
+  setRepeat(r: Q.Repeat) {
+    this.set({ queue: Q.setRepeat(this.state.queue, r) })
+    this.prepareNext()
+  }
+
+  setVolume(v: number) {
+    this.engine.setVolume(v)
+    this.set({ volume: v, muted: v === 0 ? this.state.muted : false })
+    this.engine.setMuted(this.state.muted)
+  }
+
+  setMuted(m: boolean) {
+    this.engine.setMuted(m)
+    this.set({ muted: m })
+  }
+
+  setReplayGain(s: ReplayGainSettings) {
+    this.set({ replayGain: s })
+    for (const item of [Q.current(this.state.queue)]) {
+      if (!item) continue
+      void this.info(item.track.id).then((i) =>
+        this.engine.setGain(item.key, replayGainFactor(i.replaygain, s)),
+      )
+    }
+    this.engine.setNext(null)
+    this.prepareNext()
+  }
+
+  setEqualizer(s: EqSettings) {
+    const eq = cleanSettings(s)
+    this.engine.setEqualizer(engineCurve(eq))
+    this.set({ equalizer: eq })
+  }
+
+  reloadStreams() {
+    this.infos.clear()
+    this.engine.setNext(null)
+    this.prepareNext()
+  }
+}

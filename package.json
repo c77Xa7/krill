@@ -1,0 +1,13 @@
+{
+  "name": "krill",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "generate:api": "pnpm --filter @krill/api-client generate"
+  },
+  "pnpm": {
+    "overrides": {
+      "tar": "^8.1.3"
+    }
+  }
+}

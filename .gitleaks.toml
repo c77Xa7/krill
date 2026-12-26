@@ -1,0 +1,8 @@
+# gitleaks (CI `security` job): the default rules, minus the fake OpenRouter keys the tests use
+# against the mock server (scripts/mock_openrouter.py). Real keys are never in the repository.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test keys"
+regexes = ['''sk-or-e2e-0123456789abcdef''', '''sk-or-v1-TESTKEY-0123456789abcdefSECRET''']

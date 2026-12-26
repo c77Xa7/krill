@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="1000" height="1000"></canvas>
+<script>
+// Draws one cover per album. draw(album) returns a JPEG data URL. Seeded, so the same cover every time.
+const S = 1000, c = document.getElementById('c'), g = c.getContext('2d', { willReadFrequently: true })
+const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296)
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const css = (a, o = 1) => `rgba(${a.map(Math.round).join(',')},${o})`
+const lum = (h) => { const [r, G, b] = hex(h); return (r * 299 + G * 587 + b * 114) / 255000 }
+let R, P
+const SG = '"Space Grotesk Variable"', MONO = '"Courier New", monospace'
+const cat = (a) => `${a.label.split(/[ -]/).map((w) => w[0]).join('')} ${String(a.i * 7 % 60 + 4).padStart(3, '0')}`
+const PLAIN = ['stack', 'stamp', 'xerox', 'glitch', 'sheet', 'moire', 'bars', 'slab', 'dither', 'eclipse', 'redact', 'scrawl'] // these carry no corner lettering
+function noise(seed) {
+  const r = rng(seed), t = Float32Array.from({ length: 65536 }, r)
+  const v = (x, y) => t[((y & 255) << 8) | (x & 255)], f = (x) => x * x * (3 - 2 * x)
+  const n = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = f(x - X), w = f(y - Y)
+    return (v(X, Y) * (1 - u) + v(X + 1, Y) * u) * (1 - w) + (v(X, Y + 1) * (1 - u) + v(X + 1, Y + 1) * u) * w }
+  return (x, y, o = 5) => { let s = 0, a = .5, m = 0; for (let i = 0; i < o; i++) { s += a * n(x, y); m += a; a *= .5; x = x * 2 + 17; y = y * 2 + 31 } return s / m }
+}
+const pixels = (fn) => { const d = g.createImageData(S, S), D = d.data
+  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++) { const p = fn(x / S, y / S); D[i++] = p[0]; D[i++] = p[1]; D[i++] = p[2]; D[i++] = 255 } g.putImageData(d, 0, 0) }
+const fill = (h) => { g.fillStyle = h; g.fillRect(0, 0, S, S) }
+const ramp = (t) => { t = Math.max(0, Math.min(1, t)); return t < .5 ? mix(P[0], P[1], t * 2) : mix(P[1], P[2], t * 2 - 1) }
+const styles = {
+  relief(h, s) { const n = noise(s), H = (x, y) => n(x * 3 + n(x * 2, y * 2, 3) * 2.4, y * 3 + n(x * 2 + 9, y * 2, 3) * 2.4, 6)
+    const base = P[0], hi = P[1]; pixels((x, y) => { const e = .004, a = H(x, y), l = (H(x - e, y - e) - a) * 26 + .5
+      return mix(mix(base, hi, .12 + a * .34), l > .5 ? hi : [0, 0, 0], Math.min(.9, Math.abs(l - .5) * 1.5)) })
+    g.fillStyle = css(P[2]); g.beginPath(); g.arc(S * (.3 + R() * .4), S * (.32 + R() * .2), S * .13, 0, 7); g.fill() },
+  marble(h, s) { const n = noise(s); pixels((x, y) => { const a = n(x * 2.2, y * 2.2), b = n(x * 2.2 + 5 + a * 3, y * 2.2 + 1 + a * 3)
+    const q = n(x * 2 + b * 3.6, y * 2 + a * 3.6, 6), v = Math.pow(Math.abs(Math.sin(q * 11)), 2.2)
+    return mix(ramp(q * 1.5 - .28), P[2], (1 - v) * .16 * b) }) },
+  ridges(h, s) { const n = noise(s), G = g.createLinearGradient(0, 0, 0, S); G.addColorStop(0, css(mix(P[0], P[1], .12))); G.addColorStop(.75, css(P[0])); g.fillStyle = G; g.fillRect(0, 0, S, S)
+    g.fillStyle = css(mix(P[0], [255, 255, 255], .55)); g.beginPath(); g.arc(S * (.25 + R() * .5), S * .3, S * .1, 0, 7); g.fill()
+    for (let k = 0; k < 7; k++) { const t = k / 6, y0 = S * (.42 + t * .42), A = S * (.12 + t * .1), F = g.createLinearGradient(0, y0 - A, 0, y0 + A * 2), q = t < .5 ? mix(P[0], P[1], .25 + t * 1.5) : mix(P[1], P[2], t * 2 - 1)
+      F.addColorStop(0, css(q)); F.addColorStop(1, css(mix(q, P[0], .3 * (1 - t)))); g.fillStyle = F; g.beginPath(); g.moveTo(0, S)
+      for (let x = 0; x <= S; x += 3) g.lineTo(x, y0 - (n(x / S * (2.2 + k * .5) + k * 9, k * 3.3, 6) - .45) * A * 3.1); g.lineTo(S, S); g.fill() } },
+  rings(h) { fill(h[0]); const x = S * (.35 + R() * .3), y = S * (.4 + R() * .2); for (let k = 26; k > 0; k--) { g.beginPath(); g.arc(x + (26 - k) * 3.2, y + (26 - k) * 2.2, k * 25, 0, 7); g.fillStyle = k % 2 ? h[1] : h[0]; g.fill() }
+    g.beginPath(); g.arc(x + 84, y + 58, 46, 0, 7); g.fillStyle = h[2]; g.fill() },
+  halftone(h) { fill(h[1]); const N = 34, u = S / N, cx = .46 + R() * .12, cy = .42 + R() * .12; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = (i + (j % 2) / 2) * u, y = j * u, d = Math.hypot(x / S - cx, y / S - cy)
+      const r = u * .74 * Math.max(0, Math.sin((1 - d) * 5.2)) * (d < .24 ? 1 : .95); if (r > 1) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = d < .24 ? h[2] : h[0]; g.fill() } } },
+  windows(h) { const G = g.createLinearGradient(0, 0, 0, S); G.addColorStop(0, css(mix(P[0], P[2], .35))); G.addColorStop(1, h[0]); g.fillStyle = G; g.fillRect(0, 0, S, S)
+    for (let b = 0; b < 3; b++) { const w = [330, 300, 420][b], x0 = [60, 640, 290][b], y0 = [250, 160, 420][b]; g.fillStyle = css(mix(P[0], [0, 0, 0], .15 + b * .25)); g.fillRect(x0, y0, w, S)
+      for (let y = y0 + 34; y < S; y += 46) for (let x = x0 + 24; x < x0 + w - 34; x += 44) { const q = R(); g.fillStyle = q > .72 ? h[1] : q > .66 ? h[2] : css(mix(P[0], [255, 255, 255], .07)); g.fillRect(x, y, 26, 28) } } },
+  swiss(h) { fill(h[2]); const N = 4, u = S / N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * u, y = j * u, q = Math.floor(R() * 6), a = h[Math.floor(R() * 2)], b = h[(Math.floor(R() * 3))]; g.fillStyle = b === a ? h[2] : b; g.fillRect(x, y, u + 1, u + 1); g.fillStyle = a; g.beginPath()
+      if (q < 4) { const X = x + (q % 2) * u, Y = y + (q >> 1) * u, s = [0, 1, 3, 2][q] * Math.PI / 2; g.moveTo(X, Y); g.arc(X, Y, u, s, s + Math.PI / 2) } else if (q === 4) g.arc(x + u / 2, y + u / 2, u * .36, 0, 7); else g.rect(x, y, u + 1, u / 2); g.fill() } },
+  tiles(h) { fill(h[0]); const N = 10, u = S / N; g.lineWidth = 15; g.lineCap = 'butt'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * u, y = j * u, f = R() > .5; g.strokeStyle = R() > .84 ? h[2] : h[1]; for (const [X, Y, s] of f ? [[x, y, 0], [x + u, y + u, 2]] : [[x + u, y, 1], [x, y + u, 3]]) for (const r of [.5, .27, .73]) { g.beginPath(); g.arc(X, Y, u * r, s * Math.PI / 2, (s + 1) * Math.PI / 2); g.lineWidth = r === .5 ? 13 : 5; g.stroke() } } },
+  sun(h) { const G = g.createLinearGradient(0, 0, 0, S); G.addColorStop(0, h[2]); G.addColorStop(.75, h[1 - 0 === 1 ? 1 : 0]); G.addColorStop(1, h[0]); g.fillStyle = G; g.fillRect(0, 0, S, S); const Y = S * .56, r = S * .33, F = g.createLinearGradient(0, Y - r, 0, Y + r); F.addColorStop(0, h[0]); F.addColorStop(1, h[1])
+    g.save(); g.beginPath(); for (let k = 0, y = Y - r; y < Y + r; k++) { const hgt = 64 - k * 4.2; g.rect(0, y, S, Math.max(6, hgt)); y += Math.max(6, hgt) + 5 + k * 2.4 } g.clip(); g.fillStyle = F; g.beginPath(); g.arc(S / 2, Y, r, 0, 7); g.fill(); g.restore() },
+  flow(h, s) { fill(h[0]); const n = noise(s); g.lineCap = 'round'; for (let k = 0; k < 1500; k++) { let x = R() * S, y = R() * S; const w = R(); g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 70; i++) { const a = n(x / 430, y / 430, 3) * 13; x += Math.cos(a) * 6; y += Math.sin(a) * 6; g.lineTo(x, y) } g.strokeStyle = css(w > .8 ? P[2] : P[1], .2 + w * .55); g.lineWidth = .8 + w * 3; g.stroke() } },
+  type(h, s, a) { fill(h[0]); g.fillStyle = h[1]; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 1250px "Space Grotesk Variable"'; g.save(); g.translate(S / 2, S * .56); g.rotate(-.18); g.fillText(a.album[0], 0, 0); g.restore() },
+  leaf(h) { fill(h[0]); for (let k = 0; k < 11; k++) { g.save(); g.translate(S * (.05 + k * .09), S * 1.03); g.rotate((k - 5) * .11 + (R() - .5) * .12); const L = S * (.55 + R() * .42), q = css(mix(P[1], k % 3 ? P[0] : P[2], .12 + R() * .45)); g.strokeStyle = g.fillStyle = q; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -L); g.stroke()
+      for (let i = 2; i < 17; i++) for (const d of [-1, 1]) { const y = -L * i / 17, l = S * .15 * Math.sin(i / 17 * Math.PI) + 14; g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(d * l * .5, y - l * .72, d * l, y - l * .42); g.quadraticCurveTo(d * l * .55, y - l * .02, 0, y); g.fill() } g.restore() } },
+  contour(h, s) { const n = noise(s); pixels((x, y) => { const v = n(x * 2.1, y * 2.1, 4) * 15, f = v % 1, e = f < .075 || f > .955; return e ? mix(P[2], P[0], .1) : ramp(Math.floor(v) / 15 * 1.6 - .28) }) },
+  stripes(h) { fill(h[0]); g.save(); g.translate(S / 2, S / 2); g.rotate(-.6); for (let k = -8; k < 9; k++) { g.fillStyle = k % 3 ? h[1] : h[2]; const w = 12 + Math.abs(Math.sin(k * 1.4)) * 52; g.fillRect(-S, k * 88, S * (1.05 + Math.sin(k * 2.1) * .55), w) } g.restore() },
+  wave(h, s) { fill(h[0]); const n = noise(s); g.lineWidth = 7; for (let y = -140; y < S + 160; y += 19) { g.beginPath(); for (let x = -10; x <= S + 10; x += 5) { const d = Math.exp(-((x / S - .5) ** 2 + (y / S - .5) ** 2) * 6); g.lineTo(x, y + Math.sin(x / 95 + n(x / 330, y / 330, 2) * 7) * 92 * d) } g.strokeStyle = Math.abs(y - 520) < 60 ? h[2] : h[1]; g.stroke() } },
+  sphere(h) { const G = g.createLinearGradient(0, 0, S, S); G.addColorStop(0, h[0]); G.addColorStop(1, css(mix(P[0], P[1], .75))); g.fillStyle = G; g.fillRect(0, 0, S, S); for (const [x, y, r] of [[.42, .47, .27], [.72, .69, .13], [.24, .76, .07]]) { g.save(); g.filter = 'blur(34px)'; g.fillStyle = css(P[2], .45); g.beginPath(); g.ellipse(S * (x + .07), S * (y + r * .98), S * r * .95, S * r * .24, 0, 0, 7); g.fill(); g.restore()
+      const F = g.createRadialGradient(S * (x - r * .4), S * (y - r * .45), S * r * .04, S * x, S * y, S * r * 1.04); F.addColorStop(0, css(mix(P[0], [255, 255, 255], .8))); F.addColorStop(.35, h[1]); F.addColorStop(1, h[2]); g.fillStyle = F; g.beginPath(); g.arc(S * x, S * y, S * r, 0, 7); g.fill() } },
+  prism(h) { fill(h[2]); g.globalCompositeOperation = lum(h[2]) > .5 ? 'multiply' : 'screen'; for (let k = 0; k < 8; k++) { g.fillStyle = css(k % 2 ? P[0] : P[1], .82); const x = R() * S, y = R() * S, r = S * (.3 + R() * .32), a = R() * 7; g.beginPath(); for (let i = 0; i < 3; i++) g.lineTo(x + Math.cos(a + i * 2.09) * r, y + Math.sin(a + i * 2.09) * r); g.fill() } g.globalCompositeOperation = 'source-over' },
+  blob(h) { fill(h[0]); g.filter = 'blur(95px)'; for (let k = 0; k < 9; k++) { g.fillStyle = h[k % 3 === 0 ? 0 : k % 3]; g.beginPath(); g.ellipse(R() * S, R() * S, S * (.14 + R() * .24), S * (.1 + R() * .16), R() * 3, 0, 7); g.fill() } g.filter = 'none' },
+  // Record-shop sleeves: photocopies, stamps, die-cuts, dither and plain type
+  stack(h, s, a) { fill(h[0]); const w = a.album.toUpperCase().split(' '), u = (S + 40) / w.length; g.fillStyle = h[1]; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+    w.forEach((t, i) => { g.save(); g.font = `700 400px ${SG}`; const m = g.measureText(t), H = m.actualBoundingBoxAscent; g.translate(-14, u * (i + 1) - 24); g.scale((S + 28) / m.width, (u - 22) / H); g.fillStyle = i % 2 ? h[2] : h[1]; g.fillText(t, 0, 0); g.restore() }) },
+  stamp(h, s, a) { const n = noise(s); pixels((x, y) => mix(P[0], [0, 0, 0], n(x * 60, y * 9, 3) * .09 + (Math.abs(x - .5) > .492 ? .1 : 0)))
+    const X = S / 2, Y = S / 2; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(X + 3, Y + 5, 196, 0, 7); g.fill(); g.fillStyle = h[1]; g.beginPath(); g.arc(X, Y, 193, 0, 7); g.fill(); g.strokeStyle = css(P[0], .5); g.lineWidth = 2; for (const r of [70, 172]) { g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke() } g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(X, Y, 15, 0, 7); g.fill()
+    g.fillStyle = lum(h[1]) > .5 ? '#0f0f10' : '#f7f5ef'; g.textAlign = 'center'; g.font = `600 24px ${SG}`; g.fillText(a.album, X, Y - 104); g.font = `400 20px ${SG}`; g.fillText(a.artist, X, Y + 118); g.fillText('Side A  33', X, Y + 146)
+    g.save(); g.translate(720, 850); g.rotate(-.09 + R() * .12); g.globalAlpha = .82; g.strokeStyle = g.fillStyle = h[2]; g.lineWidth = 7; g.strokeRect(-190, -52, 380, 104); g.font = `700 62px ${MONO}`; g.textBaseline = 'middle'; g.fillText(cat(a), 0, 4); g.restore() },
+  xerox(h, s) { const n = noise(s); pixels((x, y) => { const j = (n(y * 34, 3, 2) - .5) * (.05 + .5 * Math.max(0, n(y * 3, 8, 2) - .52)), v = n(x * 2.6 + j * 9, y * 2 + n(x * 5, y * 5, 2) * .8, 6), f = n(x * 170, y * 170, 1)
+    return v + (f - .5) * .34 > .52 ? P[0] : mix(P[1], P[0], f > .93 ? .7 : 0) }); g.fillStyle = h[2]; g.fillRect(S * .08, S * .08, S * .2, 26) },
+  glitch(h, s) { const G = g.createLinearGradient(0, 0, S, S); G.addColorStop(0, h[0]); G.addColorStop(1, css(mix(P[0], [0, 0, 0], .35))); g.fillStyle = G; g.fillRect(0, 0, S, S); const F = g.createLinearGradient(0, S * .15, 0, S * .85); F.addColorStop(0, h[1]); F.addColorStop(1, h[2]); g.fillStyle = F; g.beginPath(); g.arc(S / 2, S / 2, S * .34, 0, 7); g.fill()
+    const d = g.getImageData(0, 0, S, S); for (let y = 0; y < S;) { const H = 6 + Math.floor(R() ** 3 * 120), w = R() > .42 ? Math.round((R() - .5) * 460) : 0; const t = document.createElement('canvas'); t.width = S; t.height = H; t.getContext('2d').putImageData(d, 0, -y); g.drawImage(t, w, y); if (w) g.drawImage(t, w > 0 ? w - S : w + S, y); y += H } },
+  sheet(h, s, a) { fill(h[0]); g.fillStyle = h[1]; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `700 330px ${SG}`; g.fillText(cat(a).split(' ')[1], 40, 330); g.fillRect(56, 400, S - 112, 6); g.font = `600 40px ${SG}`; g.fillText(a.artist, 56, 470); g.fillText(a.album, S / 2, 470)
+    g.font = `400 34px ${SG}`; a.tracks.forEach((t, i) => { g.fillStyle = h[1]; g.fillText(`${'AB'[+(i >= a.tracks.length / 2)]}${(i % Math.ceil(a.tracks.length / 2)) + 1}`, 56, 580 + i * 58); g.fillText(t, S / 2, 580 + i * 58) }); g.fillStyle = h[2]; g.beginPath(); g.arc(S - 150, 210, 92, 0, 7); g.fill() },
+  moire(h) { fill(h[0]); g.lineWidth = 7; for (const [k, X, Y] of [[1, .36, .44], [2, .62, .58]]) { g.strokeStyle = h[k]; for (let r = 8; r < S * 1.2; r += 17) { g.beginPath(); g.arc(S * X, S * Y, r, 0, 7); g.stroke() } } },
+  bars(h) { fill(h[0]); let x = -10; while (x < S) { const w = 3 + R() ** 2 * 62, G = g.createLinearGradient(0, 0, 0, S), q = R(); G.addColorStop(0, h[1]); G.addColorStop(.2 + q * .6, q > .7 ? h[2] : h[1]); G.addColorStop(1, h[0]); g.fillStyle = G; g.fillRect(x, 0, w, S); x += w + 3 + R() * 26 } },
+  slab(h, s) { const n = noise(s); pixels((x, y) => mix(mix(P[0], P[1], Math.max(0, 1 - Math.abs(y - .62) * 2.6) ** 1.4), P[1], (n(x * 2, y * 5, 4) - .5) * .5)); g.save(); g.filter = 'blur(26px)'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(S * .3, S * .8, S * .48, 34); g.restore()
+    const F = g.createLinearGradient(S * .34, 0, S * .66, 0); F.addColorStop(0, css(mix(P[2], [255, 255, 255], .3))); F.addColorStop(.12, h[2]); F.addColorStop(1, css(mix(P[2], [0, 0, 0], .6))); g.fillStyle = F; g.fillRect(S * .34, S * .16, S * .32, S * .66) },
+  dither(h, s) { const n = noise(s), N = 125, u = S / N, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; fill(h[0]); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i / N, y = j / N, v = .5 + (n(x * 2.4 + n(x * 3, y * 3, 2) * 2, y * 2.4, 4) - .5) * 1.9 + (y - .5) * .55, t = (B[(j % 4) * 4 + (i % 4)] + .5) / 16; if (v > t) { g.fillStyle = v > t + .62 ? h[2] : h[1]; g.fillRect(i * u, j * u, u, u) } } },
+  eclipse(h, s) { const n = noise(s); pixels((x, y) => { const dx = x - .5, dy = y - .47, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), k = n(Math.cos(a) * 2 + 4, Math.sin(a) * 2 + 4, 4); if (d < .235) return mix(P[0], [0, 0, 0], .45); const q = Math.exp(-(d - .235) * (7 + k * 16)); return mix(mix(P[0], P[1], q), P[2], q ** 4) }) },
+  redact(h, s, a) { fill(h[0]); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = `400 37px ${MONO}`; const words = `${a.album} ${a.tracks.join(' ')} ${a.artist} ${a.label} ${a.year}`.toLowerCase().split(' '); let k = 0; for (let y = 88; y < S - 30; y += 57) for (let x = 56; x < S - 90;) { const t = words[k++ % words.length], w = g.measureText(t).width; if (x + w > S - 50) break; const q = R(); if (q > .5) { g.fillStyle = q > .93 ? h[2] : h[1]; g.fillRect(x - 5, y - 35, w + 10, 45) } else { g.fillStyle = h[1]; g.fillText(t, x, y) } x += w + 24 } },
+  scrawl(h) { fill(h[0]); g.lineCap = g.lineJoin = 'round'; for (const [k, w] of [[1, 20], [2, 9]]) { g.strokeStyle = h[k]; g.lineWidth = w; g.beginPath(); let x = S * (.2 + R() * .2), y = S * .5; g.moveTo(x, y); for (let i = 0; i < 26; i++) { const X = S * (.12 + R() * .76), Y = S * (.14 + R() * .72); g.quadraticCurveTo(x + (R() - .5) * 700, y + (R() - .5) * 700, X, Y); x = X; y = Y } g.stroke() } },
+}
+function grain(a) { const d = g.getImageData(0, 0, S, S), D = d.data, r = rng(99); for (let i = 0; i < D.length; i += 4) { const n = (r() - .5) * a; D[i] += n; D[i + 1] += n; D[i + 2] += n } g.putImageData(d, 0, 0) }
+function lockup(a, k) { // artist and title, set small in a corner, on whichever tone reads
+  if (['rings', 'type', 'stripes', 'flow', 'relief', 'prism', ...PLAIN].includes(a.style)) return
+  const top = k % 2, d = g.getImageData(0, top ? 0 : S - 170, S, 170).data; let l = 0; for (let i = 0; i < d.length; i += 400) l += (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 255000; l /= d.length / 400
+  if (a.style === 'swiss' || a.style === 'tiles' || a.style === 'halftone' || a.style === 'wave' || a.style === 'windows') { if (k % 3) return; g.fillStyle = a.pal[2] === a.pal[1] ? a.pal[0] : a.pal[2]; g.fillRect(0, top ? 0 : S - 150, S, 150); l = lum(g.fillStyle) }
+  g.fillStyle = l > .52 ? '#0f0f10' : '#f7f5ef'; g.textBaseline = 'alphabetic'; const y = top ? 92 : S - 66, F = ['"Space Grotesk Variable"', '"Inter Variable"', 'Georgia'][k % 3]
+  g.textAlign = 'left'; g.font = `600 44px ${F}`; g.fillText(a.album, 56, y); g.textAlign = 'right'; g.font = `400 30px ${F}`; if (a.album.length + a.artist.length < 34) g.fillText(a.artist, S - 56, y); else { g.textAlign = 'left'; g.fillText(a.artist, 56, y + 40) } }
+window.draw = async (a) => { await document.fonts.ready; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; const s = a.i * 7919 + 13; R = rng(s); for (let i = 0; i < 9; i++) R(); P = a.pal.map(hex); styles[a.style](a.pal, s, a); lockup(a, a.i); grain(a.style === 'blob' || a.style === 'sphere' || a.style === 'ridges' || a.style === 'slab' || a.style === 'eclipse' ? 26 : 12); return c.toDataURL('image/jpeg', .9) }
+</script>

@@ -1,0 +1,152 @@
+name: Release
+
+# One tagged release builds everything (T13.5, docs/releasing.md): the Docker image on GHCR, and
+# the Windows installer and the Linux packages, attached to a GitHub Release with the CHANGELOG section as notes.
+# Run `python scripts/release.py bump X.Y.Z`, commit, push tag vX.Y.Z.
+#
+# Dry run: by hand only (Actions > Release >
+# Run workflow), everything is built but nothing is pushed or published.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        name: Version, and whether this run publishes
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            python3 scripts/release.py check "$version"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version=$(node -p "require('./web/package.json').version")
+            python3 scripts/release.py check "$version" || echo "Dry run: the checks above would stop a release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  docker:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/c77xa7/krill
+          tags: |
+            type=raw,value=${{ needs.prepare.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.publish }}
+      - if: needs.prepare.outputs.publish == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ needs.prepare.outputs.publish == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @krill/windows build
+      - uses: actions/upload-artifact@v5
+        with:
+          name: krill-windows
+          path: apps/windows/src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  linux:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @krill/web build
+      # In a container of an older Ubuntu, so the app also runs on older systems (docs/linux.md)
+      - run: docker build -t krill-linux-build - < apps/windows/linux.Dockerfile
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src/apps/windows -e CARGO_TARGET_DIR=/src/apps/windows/src-tauri/target krill-linux-build \
+            tauri build --config '{"build":{"beforeBuildCommand":""}}'
+          docker run --rm -v "$PWD:/src" krill-linux-build chown -R "$(id -u)" /src/apps/windows
+      - uses: actions/upload-artifact@v5
+        with:
+          name: krill-linux
+          path: |
+            apps/windows/src-tauri/target/release/bundle/deb/*.deb
+            apps/windows/src-tauri/target/release/bundle/appimage/*.AppImage
+
+  publish:
+    needs: [prepare, docker, windows, linux]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub release
+        run: |
+          python3 scripts/release.py notes "$VERSION" > notes.md
+          {
+            echo
+            echo "Docker image: \`ghcr.io/c77xa7/krill:${VERSION}\`. Copy the apps into the server's"
+            echo "downloads folder so PCs can update (docs/windows.md, docs/linux.md)."
+          } >> notes.md
+          # The website's download buttons open these names in the latest release
+          zip dist/Krill-Server.zip docker-compose.yml .env.example setup.ps1 "Setup Krill.cmd"
+          find dist -mindepth 2 -type f -exec mv -t dist {} +
+          cp dist/*-setup.exe dist/Krill-Windows-App.exe
+          cp dist/*_amd64.deb dist/Krill-Linux.deb
+          cp dist/*_amd64.AppImage dist/Krill-Linux.AppImage
+          find dist -mindepth 1 -type d -delete
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Krill ${VERSION}" --notes-file notes.md

@@ -1,0 +1,239 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { toast } from '@/lib/toast'
+
+import { Button } from '@/components/ui/button'
+import { Segmented } from '@/components/ui/segmented'
+import { Input } from '@/components/ui/input'
+import { plural } from '@/features/library/format'
+import { applyInBackground } from '@/features/plans/apply-toast'
+import {
+  addTerm,
+  deleteTerm,
+  rebuildGenres,
+  renameTerm,
+  type Term,
+  type TermKind,
+} from '@/features/radio/api'
+import { useTerms } from '@/features/radio/fields'
+import { Section } from '@/features/settings/section'
+
+const KINDS: { kind: TermKind; label: string }[] = [
+  { kind: 'genre', label: 'Genres' },
+  { kind: 'mood', label: 'Moods' },
+  { kind: 'style', label: 'Styles' },
+]
+
+function uses(t: Pick<Term, 'tracks' | 'stations' | 'mixes'>): string {
+  return (
+    [
+      t.tracks ? plural(t.tracks, 'track') : null,
+      t.stations ? plural(t.stations, 'station') : null,
+      t.mixes ? plural(t.mixes, 'mix', 'mixes') : null,
+    ]
+      .filter(Boolean)
+      .join(', ') || 'Not used'
+  )
+}
+
+/** One list of genres, moods and styles for radio stations and mixes; genres also show the
+ * music library's own, read from its files. */
+export function VocabSection() {
+  const [kind, setKind] = useState<TermKind>('genre')
+  return (
+    <Section
+      folded
+      title="Genres, Moods and Styles"
+      description="Shared by radio stations and mixes. Genres are your music files’ own, in the spelling most tracks use, plus any you add. Renaming changes it everywhere: stations, mixes and the files, where only that value changes."
+    >
+      <Segmented
+        label="List"
+        variant="accent"
+        options={KINDS.map((k) => ({ value: k.kind, label: k.label }))}
+        value={kind}
+        onChange={setKind}
+      />
+      <TermEditor key={kind} kind={kind} />
+      {kind === 'genre' && <RebuildGenres />}
+    </Section>
+  )
+}
+
+/** Settings: the genre list made again from what the library, stations and mixes use. */
+function RebuildGenres() {
+  const qc = useQueryClient()
+  const run = useMutation({
+    mutationFn: async () => {
+      const p = await rebuildGenres(false)
+      if (!p.removed.length && !p.added.length) return 'The genre list already matches your library.'
+      const list = (names: string[]) => names.slice(0, 12).join(', ') + (names.length > 12 ? ', …' : '')
+      const ask = [
+        'Make the genre list again from your library?',
+        p.removed.length
+          ? `Remove ${plural(p.removed.length, 'genre')} nothing uses: ${list(p.removed)}.`
+          : '',
+        p.added.length ? `Add ${plural(p.added.length, 'genre')} from your tracks: ${list(p.added)}.` : '',
+        'Stations, mixes and files keep their genres.',
+      ]
+      if (!confirm(ask.filter(Boolean).join('\n\n'))) return null
+      const done = await rebuildGenres(true)
+      await qc.invalidateQueries({ queryKey: ['vocab'] })
+      await qc.invalidateQueries({ queryKey: ['album-flags'] })
+      return `Genre list rebuilt: ${plural(done.removed.length, 'genre')} removed, ${done.added.length} added.`
+    },
+    onSuccess: (msg) => msg && toast.success(msg),
+    onError: (e) => toast.error(e.message),
+  })
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate()}>
+        <RefreshCw aria-hidden="true" /> Rebuild from library…
+      </Button>
+      <p className="text-[12px] text-muted-foreground">
+        Clears the genres nothing uses and adds every genre on your tracks, so the list is what is in your
+        library now.
+      </p>
+    </div>
+  )
+}
+
+function TermEditor({ kind }: { kind: TermKind }) {
+  const qc = useQueryClient()
+  const terms = useTerms(kind)
+  const [name, setName] = useState('')
+  const refresh = () => qc.invalidateQueries({ queryKey: ['vocab'] })
+  const refreshAll = async () => {
+    await refresh()
+    await qc.invalidateQueries({ queryKey: ['radio'] })
+    await qc.invalidateQueries({ queryKey: ['mixes'] })
+  }
+  const add = useMutation({
+    mutationFn: () => addTerm(kind, name),
+    onSuccess: async () => {
+      setName('')
+      await refresh()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  const remove = useMutation({
+    mutationFn: async (t: Term) => {
+      if (t.id == null) return
+      if ((t.stations || t.mixes) && !confirm(`Remove “${t.name}” from ${uses(t)}?`)) return
+      await deleteTerm(t.id)
+    },
+    onSuccess: refreshAll,
+    onError: (e) => toast.error(e.message),
+  })
+  function onAdd(e: FormEvent) {
+    e.preventDefault()
+    if (name.trim()) add.mutate()
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <form onSubmit={onAdd} className="flex gap-2">
+        <Input
+          aria-label={`New ${kind}`}
+          placeholder={`New ${kind}`}
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+          className="flex-1"
+        />
+        <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
+          <Plus aria-hidden="true" /> Add
+        </Button>
+      </form>
+      {terms.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {terms.data?.length === 0 && <p className="text-muted-foreground">None yet.</p>}
+      <ul aria-label={`${kind} list`} className="flex max-h-[50dvh] flex-col overflow-y-auto">
+        {terms.data?.map((t) => (
+          <TermRow
+            key={`${t.id}-${t.name}`}
+            term={t}
+            onRenamed={refreshAll}
+            onDelete={() => remove.mutate(t)}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function TermRow({ term, onRenamed, onDelete }: { term: Term; onRenamed: () => void; onDelete: () => void }) {
+  const qc = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(term.name)
+  const rename = useMutation({
+    // Count first and confirm; then stations and mixes change at once and the files in the background.
+    mutationFn: async () => {
+      const to = name.trim()
+      const what = `Rename “${term.name}” to “${to}”`
+      const n = await renameTerm(term.kind, term.name, to, false)
+      const files = n.tracks ? ' The files change too; you can undo that from History.' : ''
+      if (n.tracks + n.stations + n.mixes && !confirm(`${what} on ${uses(n)}?${files}`)) return false
+      const out = await renameTerm(term.kind, term.name, to, true)
+      if (out.plan) void applyInBackground(qc, out.plan.id, what)
+      return true
+    },
+    onSuccess: (done) => {
+      if (!done) return
+      setEditing(false)
+      onRenamed()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  return (
+    <li className="flex items-center gap-2 border-b-2 border-outline/30 py-1.5 last:border-b-0">
+      {editing ? (
+        <form
+          className="flex flex-1 gap-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (name.trim()) rename.mutate()
+          }}
+        >
+          <Input
+            size="sm"
+            aria-label={`Rename ${term.name}`}
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+            className="flex-1"
+          />
+          <Button type="submit" size="icon-sm" variant="ghost" aria-label="Save name">
+            <Check aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Cancel"
+            onClick={() => setEditing(false)}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </form>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 truncate font-medium">{term.name}</span>
+          <span className="text-[12px] whitespace-nowrap text-muted-foreground">{uses(term)}</span>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={`Rename ${term.name}`}
+            onClick={() => setEditing(true)}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+          {term.id != null && (
+            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${term.name}`} onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
+            </Button>
+          )}
+        </>
+      )}
+    </li>
+  )
+}
