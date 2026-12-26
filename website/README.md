@@ -5,19 +5,22 @@ needs Cloudflare Pages; on any other host the page says the count can't be read 
 everything else works.
 `shots/` makes the pictures and checks the pages.
 
-## Before it goes public
-
-- Make the GitHub repository and the `ghcr.io/c77xa7/krill` image public, then cut a release (docs/releasing.md). Its
-  fixed file names, `Krill-Windows-App.exe`, `Krill-Linux.deb`, `Krill-Linux.AppImage` and `Krill-Server.zip`, are what the download buttons open.
-- Google Play is a placeholder in `public/index.html` (search for `aria-disabled`).
+The download buttons open fixed file names in the latest GitHub release: `Krill-Windows-App.exe`, `Krill-Linux.deb`,
+`Krill-Linux.AppImage` and `Krill-Server.zip` (docs/releasing.md). Google Play is a placeholder in `public/index.html`
+(search for `aria-disabled`).
 
 ## Cloudflare Pages
 
-1. Create a D1 database and run `schema.sql` in its console.
-2. Create a Pages project: root directory `website`, no build command, output directory `public`.
-3. In its settings, bind the database as `DB` and add a secret `VOTE_SECRET`: a long random value. Changing it later
-   lets every home vote again.
-4. Add the domain `krillfm.cc`.
+The Pages project is `krillfm`, set up by `wrangler.toml` with the D1 database of the same name (its tables are in
+`schema.sql`). It is not tied to GitHub: put a change online from this folder, signed in to Cloudflare with
+`npx wrangler login --device`:
+
+```
+npx wrangler pages deploy --project-name krillfm --branch main
+```
+
+`VOTE_SECRET` is a secret of the project (`npx wrangler pages secret put VOTE_SECRET`): a long random value. Changing it
+lets every home vote again. The domain `krillfm.cc` is added in the dashboard, under the project's Custom domains.
 
 ## Feature requests
 
@@ -28,7 +31,7 @@ and emails it on. Set up once the domain is on Cloudflare:
    the mail that arrives there. Sending to a verified destination is free.
 2. In Email Sending, add `krillfm.cc` as a sending domain.
 3. Create an API token that may only send email.
-4. In the Pages project add the secrets `EMAIL_TOKEN` (that token), `REQUESTS_TO` (the address), and the variables
+4. Add these secrets to the Pages project, then deploy again: `EMAIL_TOKEN` (that token), `REQUESTS_TO` (the address),
    `EMAIL_ACCOUNT` (the account ID) and `REQUESTS_FROM` (`requests@krillfm.cc`).
 
 Until then Krill says that requests can't be sent yet. One home may send five a day, all homes together a hundred. A

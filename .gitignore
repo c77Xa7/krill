@@ -36,3 +36,4 @@ apps/android/
 data/
 backups/
 scale-library/
+.wrangler/

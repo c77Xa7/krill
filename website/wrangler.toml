@@ -1,0 +1,9 @@
+# krillfm.cc on Cloudflare Pages. No secrets here: README.md lists the ones the project needs.
+name = "krillfm"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "krillfm"
+database_id = "db94c009-3003-4fa5-8445-fa1a07ef0ba4"
