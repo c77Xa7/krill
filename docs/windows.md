@@ -46,8 +46,7 @@ Checks, from `apps/windows/src-tauri`: `cargo fmt --check`, `cargo clippy --all-
 
 1. Open `Krill_<version>_x64-setup.exe` (see SmartScreen above). It installs into
    `C:\Program Files\Krill` for everyone on the PC, so Windows asks for administrator rights, also for
-   an update. A copy from when the app was called Klang is removed;
-   **Start with Windows** carries over, but sign in again. If WebView2 is missing (rare on Windows 10), the installer downloads it.
+   an update. If WebView2 is missing (rare on Windows 10), the installer downloads it.
 2. Start Krill, enter your server address and sign in.
 
 ### Server address and HTTPS

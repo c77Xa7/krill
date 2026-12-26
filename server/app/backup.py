@@ -42,10 +42,9 @@ log = logging.getLogger("krill.backup")
 
 JOB = "backup"
 _LOCK = 0x6B6C_6263  # advisory lock id: one nightly-backup decision at a time across workers
-# (klang- before the app was renamed, decision 198)
 # krill-20261205-030000.dump, krill-20261205-030000-pre-migration-6e641f40d89a.dump,
 # krill-20261205-030000-changelog.jsonl.gz
-_NAME = re.compile(r"^(?:krill|klang)-(\d{8}-\d{6})(-[a-z0-9-]+)?\.(dump|jsonl\.gz)$")
+_NAME = re.compile(r"^krill-(\d{8}-\d{6})(-[a-z0-9-]+)?\.(dump|jsonl\.gz)$")
 
 
 class BackupError(Exception):

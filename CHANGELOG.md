@@ -207,9 +207,6 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 ### Changed
 
 - Krill's licence is now the GNU AGPL, version 3. Settings links to the source code.
-- The app is called Krill now (it was Klang), inside and out. The Android and Windows apps install as new apps: sign in
-  again and remove the old Android app. Enter the OpenRouter key, the SoundCloud app and Subsonic app passwords again,
-  and set up biometrics again. `KLANG_PORT` and `KLANG_VERSION` in `.env` are `KRILL_PORT` and `KRILL_VERSION`.
 - Health's sections are folded until you open them.
 - The menu is a grid: Assistant, Health and Tidy Values, then Downloads, Rescan and Trash, then who is signed in and
   Settings.

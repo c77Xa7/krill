@@ -61,31 +61,6 @@ migrates the restored database to the current schema if it came from an older ve
 3. Sign in with your usual account. Run a scan (Settings → Library folders) so Krill checks the
    files against the index; it only re-reads files whose size or date changed.
 
-### From Klang to Krill
-
-The app was called Klang until 2026-12-25 (PROJECT.md decision 198). Its Docker volumes were `klang_pgdata` and
-`klang_appdata`; Krill's are new, so the data has to be copied once. The old volumes stay as they were, in case
-you want to go back. In the folder with `.env`, still on the old version:
-
-```powershell
-docker compose exec api klang backup
-docker compose down
-```
-
-Get the new version. In `.env`, rename `KLANG_PORT` and `KLANG_VERSION` to `KRILL_PORT` and `KRILL_VERSION`, and
-set `POSTGRES_USER` and `POSTGRES_DB` to `krill` if they are there. Keep `APP_SECRET_KEY`. Then, with the name of
-the newest dump:
-
-```powershell
-docker compose create
-docker run --rm -v klang_appdata:/from:ro -v krill_appdata:/to alpine cp -a /from/. /to/
-docker compose up -d --wait db
-docker compose run --rm --no-deps api krill restore klang-20261225-143543.dump --yes
-docker compose up -d
-```
-
-Afterwards sign in again, and enter the OpenRouter key, the SoundCloud app and Subsonic app passwords again.
-
 ## Restore drill
 
 Do this once after installing and after major upgrades, on a stack that is not your real one, so
