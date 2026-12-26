@@ -25,16 +25,16 @@ lets every home vote again. The domain `krillfm.cc` is added in the dashboard, u
 ## Feature requests
 
 `functions/api/request.js` takes what people write in Krill's Settings → Feature Requests, keeps it in the same database
-and emails it on. Set up once the domain is on Cloudflare:
+and emails it on. Pages cannot send email, so `mail/` is a small Worker that does: it has no address of its own, and only
+this site can call it. Sending to a verified address of the account is free. How it was set up:
 
-1. In Email Routing, turn it on for `krillfm.cc` and add the address requests go to as a destination; click the link in
-   the mail that arrives there. Sending to a verified destination is free.
-2. In Email Sending, add `krillfm.cc` as a sending domain.
-3. Create an API token that may only send email.
-4. Add these secrets to the Pages project, then deploy again: `EMAIL_TOKEN` (that token), `REQUESTS_TO` (the address),
-   `EMAIL_ACCOUNT` (the account ID) and `REQUESTS_FROM` (`requests@krillfm.cc`).
+1. `npx wrangler email routing enable krillfm.cc`, then `npx wrangler email routing addresses create <the address>`, and
+   click the link in the mail that arrives there.
+2. `npx wrangler email sending enable krillfm.cc`
+3. From `mail/`: `npx wrangler deploy`, then `npx wrangler secret put REQUESTS_TO` (the address).
+4. Put the site online again.
 
-Until then Krill says that requests can't be sent yet. One home may send five a day, all homes together a hundred. A
+One home may send five a day, all homes together a hundred. A
 request whose email failed is still there: `SELECT * FROM requests WHERE sent = 0`.
 
 `https://krillfm.cc/api/ios` gives the number of homes that want an iPhone app, which the page shows, and the target

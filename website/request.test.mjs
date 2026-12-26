@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { onRequestOptions, onRequestPost } from './functions/api/request.js'
+import mailer from './mail/index.js'
 
 const db = new DatabaseSync(':memory:')
 db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
 const DB = { prepare: (sql) => { const q = db.prepare(sql), on = (...v) => ({ bind: on, run: async () => q.run(...v), first: async (col) => q.get(...v)?.[col] }); return on() } }
-const env = { DB, VOTE_SECRET: 'test', EMAIL_ACCOUNT: 'acc', EMAIL_TOKEN: 'tok', REQUESTS_TO: 'owner@example.com', REQUESTS_FROM: 'requests@example.com' }
-let mails = [], status = 200
-globalThis.fetch = async (url, init) => (mails.push({ url, ...init, body: JSON.parse(init.body) }), new Response('{}', { status }))
+let mails = [], broken = false
+const EMAIL = { send: async (m) => { if (broken) throw Object.assign(new Error('no'), { code: 'E_TEST' }); mails.push(m) } }
+const MAIL = { fetch: (url, init) => mailer.fetch(new Request(url, init), { EMAIL, REQUESTS_TO: 'owner@example.com' }) }
+const env = { DB, VOTE_SECRET: 'test', MAIL }
 const send = (body, ip = '203.0.113.5', e = env) => onRequestPost({ env: e, request: new Request('https://krillfm.cc/api/request', { method: 'POST', headers: { origin: 'http://192.168.1.4:4747', 'cf-connecting-ip': ip }, body: typeof body === 'string' ? body : JSON.stringify(body) }) })
 const rows = () => db.prepare('SELECT * FROM requests').all()
 
@@ -19,17 +21,17 @@ test('a request is kept, emailed as plain text, and any Krill may send it', asyn
   assert.equal(r.status, 200)
   assert.equal(r.headers.get('access-control-allow-origin'), '*')
   assert.equal(mails.length, 1)
-  assert.equal(mails[0].body.to, 'owner@example.com')
-  assert.equal(mails[0].body.text, 'Please add <b>sleep</b> timers\n\nKrill 1.0 (Android)Bcc x')
-  assert.ok(!('html' in mails[0].body) && !mails[0].body.subject.includes('sleep'))
+  assert.equal(mails[0].to, 'owner@example.com')
+  assert.equal(mails[0].text, 'Please add <b>sleep</b> timers\n\nKrill 1.0 (Android)Bcc x')
+  assert.ok(!('html' in mails[0]) && !mails[0].subject.includes('sleep'))
   assert.equal(rows()[0].sent, 1)
   assert.ok(!JSON.stringify(rows()).includes('203.0'))
   assert.equal(onRequestOptions().status, 204)
 })
 test('a mail that fails is still kept', async () => {
-  status = 500
+  broken = true
   assert.equal((await send({ text: 'A second good idea' })).status, 200)
-  status = 200
+  broken = false
   assert.equal(rows().at(-1).sent, 0)
 })
 test('empty, long and broken ones are refused, and so is everything before set-up', async () => {
@@ -44,5 +46,5 @@ test('five a day from one home', async () => {
   assert.equal((await send({ text: 'From somebody else' }, '203.0.113.6')).status, 200)
 })
 test('the address it goes to is not in the repository', () => {
-  assert.ok(!/@(?!example)[\w-]+\.\w/.test(readFileSync(new URL('functions/api/request.js', import.meta.url), 'utf8')))
+  for (const f of ['functions/api/request.js', 'mail/index.js', 'mail/wrangler.toml', 'wrangler.toml']) assert.ok(!/@(?!krillfm\.cc)[\w-]+\.\w/.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f)
 })

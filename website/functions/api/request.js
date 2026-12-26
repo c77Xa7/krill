@@ -1,5 +1,5 @@
 // Feature requests from Krill's Settings, on any server and in any app. A Cloudflare Pages Function: it keeps each one in
-// the database and emails it on. The address it goes to is a secret, never in this file. Set-up: website/README.md.
+// the database and emails it on through mail/index.js. The address it goes to is a secret, never in the repository. Set-up: website/README.md.
 import { json, who } from './ios.js'
 
 const PER_HOME = 5, PER_DAY = 100 // in 24 hours: enough for people, too few to flood an inbox
@@ -11,7 +11,7 @@ export const onRequestOptions = () => open(new Response(null, { status: 204, hea
 
 export async function onRequestPost(ctx) {
   const { request, env } = ctx
-  if (!env.DB || !env.VOTE_SECRET || !env.EMAIL_TOKEN || !env.REQUESTS_TO) return open(json({ error: 'Requests can’t be sent yet.' }, 503))
+  if (!env.DB || !env.VOTE_SECRET || !env.MAIL) return open(json({ error: 'Requests can’t be sent yet.' }, 503))
   if (!request.headers.get('cf-connecting-ip')) return open(json({ error: 'no address' }, 400))
   const raw = await request.text()
   let body
@@ -34,11 +34,7 @@ export async function onRequestPost(ctx) {
 /** Plain text only: what a stranger wrote is never put into a page or a header. */
 async function mail(env, id, text, app) {
   try {
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.EMAIL_ACCOUNT}/email/sending/send`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.EMAIL_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ to: env.REQUESTS_TO, from: env.REQUESTS_FROM, subject: `Krill feature request ${id}`, text: `${text}\n\n${app}` }),
-    })
+    const r = await env.MAIL.fetch('https://mail/', { method: 'POST', body: JSON.stringify({ subject: `Krill feature request ${id}`, text: `${text}\n\n${app}` }) })
     if (!r.ok) console.error('mail', r.status)
     return r.ok
   } catch (e) {

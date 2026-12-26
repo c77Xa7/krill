@@ -7,3 +7,7 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "krillfm"
 database_id = "db94c009-3003-4fa5-8445-fa1a07ef0ba4"
+
+[[services]]
+binding = "MAIL"
+service = "krillfm-mail"
