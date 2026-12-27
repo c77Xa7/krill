@@ -5,6 +5,8 @@ import { axe, expect, PASSWORD, test, USERNAME } from './fixtures'
 // recorded, and "Credential Manager" is kept in sessionStorage so it survives a reload. The real
 // shell (apps/windows) is built and unit-tested in CI only.
 test.beforeEach(async ({ page }) => {
+  // The apps ask GitHub for the newest release as they open: never the real one.
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { tag_name: 'v0.1.0' } }))
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>
     const calls: [string, unknown][] = []
@@ -194,13 +196,15 @@ test('goes on without a server, then brings its stations along to one', async ({
   await expect(moved.getByText('1 station: 1 added, 0 updated, 0 skipped')).toBeVisible()
   expect(await axe(page)).toEqual([])
   await page.keyboard.press('Escape')
-  // An update: GitHub is asked when the button is pressed.
+  // An update: GitHub said on opening that there is none, and is asked again by the button.
   await page.route('https://api.github.com/repos/c77Xa7/krill/releases/latest', (r) =>
     r.fulfill({ json: { tag_name: 'v99.0.0' } }),
   )
   await page.getByRole('button', { name: 'Version History' }).click()
   const history = page.getByRole('dialog', { name: 'Version History' })
   await expect(history).toContainText('Krill for Windows 0.1.0')
+  await expect(history.getByText('You have the newest version.')).toBeVisible()
+  await expect(history.getByRole('checkbox', { name: 'Check for updates when Krill opens' })).toBeChecked()
   await history.getByRole('button', { name: 'Check for updates' }).click()
   await expect(history.getByText('Version 99.0.0 is available.')).toBeVisible()
   await expect(history.getByRole('button', { name: 'Download update' })).toBeVisible()
@@ -229,4 +233,42 @@ test('goes on without a server, then brings its stations along to one', async ({
   const copied = rows.filter((s) => ['Pocket FM', 'Moved FM'].includes(s.name))
   expect(copied).toHaveLength(2)
   for (const s of copied) await request.delete(`/api/radio/stations/${s.id}`, { headers })
+})
+
+test('says on opening that there is an update, unless that is off; the licence line is all in sight', async ({
+  page,
+  token,
+  baseURL,
+}) => {
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { tag_name: 'v99.0.0' } }))
+  await page.addInitScript(
+    ([url, tok]) => sessionStorage.setItem('fake.credman', JSON.stringify({ serverUrl: url, token: tok })),
+    [baseURL, token],
+  )
+  await page.goto('/settings')
+  const notice = page.getByText('Krill for Windows 99.0.0 is available')
+  await expect(notice).toBeVisible()
+  const line = page.getByText('Krill’s server and web app are open source')
+  for (const [width, height] of [
+    [1280, 800],
+    [1024, 640],
+    [900, 600],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.mouse.move(width / 3, height / 2)
+    await page.mouse.wheel(0, 5000)
+    // At the end of the page it lies above the message, whole.
+    await expect(async () => {
+      const text = await line.boundingBox()
+      const message = await page.locator('[data-sonner-toast]').boundingBox()
+      expect(text && message && text.y + text.height).toBeLessThan(message?.y ?? 0)
+      expect(text && text.x + text.width).toBeLessThanOrEqual(width)
+    }).toPass({ timeout: 5000 })
+  }
+  await page.evaluate(() => localStorage.setItem('krill.checkUpdates', 'false'))
+  await page.reload()
+  await expect(line).toBeVisible()
+  await page.waitForTimeout(1000)
+  await expect(notice).toHaveCount(0)
 })

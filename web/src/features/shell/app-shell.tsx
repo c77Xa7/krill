@@ -11,7 +11,7 @@ import { useRadio } from '@/features/radio/radio-player'
 import { useSharedMix } from '@/features/radio/shared-mix'
 import { CopyOffer } from '@/features/local/copy-offer'
 import { PlanDialogs } from '@/features/plans/plan-dialogs'
-import { DesktopUpdateNotice } from '@/features/settings/desktop-section'
+import { UpdateNotice } from '@/features/settings/updates-section'
 import { AddToPlaylistDialog } from '@/features/playlists/add-dialog'
 import { PlaylistDialogs } from '@/features/playlists/playlist-dialogs'
 import { CommandMenu } from '@/features/shell/command-menu'
@@ -89,7 +89,7 @@ export function AppShell({ covered = false, sheet = false }: { covered?: boolean
       {isNative() && <FastScroll />}
       <MediaSession />
       <BackgroundGrid />
-      <DesktopUpdateNotice />
+      <UpdateNotice />
       {isDesktop() && <CastPicker />}
       <CommandMenu />
       <PlanDialogs />

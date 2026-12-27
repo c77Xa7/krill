@@ -6,6 +6,22 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Added
+- Krill looks for an update when it opens and tells you when there is one: the Windows and Linux apps ask your server
+  and GitHub, the Android app asks Google Play. Turn it off in Settings → Version History.
+
+### Changed
+- Lively gets new colours every time you press it. Classic keeps the accents you chose.
+- The Android app shows running jobs as a bubble, unless you chose messages.
+- Version History in Settings is a small button beside Feature Requests and Donate on Ko-fi.
+- Every tool that builds Krill's apps is locked to an exact version.
+
+### Fixed
+- A message on screen no longer covers the licence line at the end of Settings.
+- Changing a setting several times quickly could save an older choice.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

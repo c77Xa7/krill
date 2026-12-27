@@ -803,6 +803,14 @@ for (const mode of ['dark', 'light'] as const)
     await style.getByRole('radio', { name: 'Lively' }).click()
     const root = page.locator('html')
     await expect(root).toHaveAttribute('data-look', 'lively')
+    // Other colours on every press.
+    const colours = () => root.evaluate((e) => e.style.cssText)
+    for (let i = 0; i < 3; i++) {
+      const before = await colours()
+      await style.getByRole('radio', { name: 'Lively' }).click()
+      await expect.poll(colours).not.toBe(before)
+    }
+    await page.waitForTimeout(300) // the colours fade over
     expect(await axe(page)).toEqual([])
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)

@@ -92,8 +92,9 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      {/* Every row as tall as the tallest card (auto-rows-fr needs a grid of auto height). */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      {/* Every row as tall as the tallest card (auto-rows-fr needs a grid of auto height). Room at the foot,
+          so a message on screen does not lie over the last lines. */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-6 pb-32">
         <div data-tiles="" className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <SettingsGroup
             title="Appearance"
@@ -241,22 +242,13 @@ export function SettingsPage() {
               )}
             </>
           )}
-          <SettingsGroup
-            title="Version History"
-            description={`What is new in Krill, what changed and what was fixed${isAppShell() ? ', and whether there is an update' : ''}.`}
-            sections={[...(isAppShell() ? ['Updates'] : []), 'Changes']}
-          >
+        </div>
+        <div className="mt-6 grid w-fit gap-3">
+          <SettingsGroup title="Version History" sections={[...(isAppShell() ? ['Updates'] : []), 'Changes']}>
             <UpdatesSection />
             <VersionsSection />
           </SettingsGroup>
-        </div>
-        <div className="mt-6 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3">
-          <SettingsGroup
-            title="Feature Requests"
-            description="Tell the maker of Krill what you would like it to do."
-            sections={['Suggest a Feature']}
-            button
-          >
+          <SettingsGroup title="Feature Requests" sections={['Suggest a Feature']}>
             <RequestSection />
           </SettingsGroup>
           <Button variant="outline" asChild>
@@ -264,7 +256,6 @@ export function SettingsPage() {
               <Coffee aria-hidden="true" /> Donate on Ko-fi
             </a>
           </Button>
-          <p className="text-sm text-muted-foreground">If you like Krill, you can help it along.</p>
         </div>
         {/* AGPL section 13: whoever uses a Krill over the network is offered its source. */}
         <p className="mt-6 text-sm text-muted-foreground">

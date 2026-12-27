@@ -1,30 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from '@/lib/toast'
 
 import { Section } from '@/features/settings/section'
-import { useUpdate } from '@/features/settings/updates-section'
-import { autostart, minimiseToTray, openExternal } from '@/lib/desktop'
+import { autostart, minimiseToTray } from '@/lib/desktop'
 import { desktopSystem, isDesktop } from '@/lib/platform'
-
-/** Tells the desktop app once per start that the server has a newer version. Renders nothing. */
-export function DesktopUpdateNotice() {
-  return isDesktop() ? <UpdateToast /> : null
-}
-
-function UpdateToast() {
-  const { newer, from } = useUpdate()
-  useEffect(() => {
-    if (!newer) return
-    toast(`Krill for ${desktopSystem()} ${newer} is available`, {
-      id: 'desktop-update',
-      description: 'It installs over this one and keeps your settings.',
-      action: { label: 'Download', onClick: () => openExternal(from) },
-      duration: 15_000,
-    })
-  }, [newer, from])
-  return null
-}
 
 /** Settings → Windows app or Linux app (T12.2, T12.3). Only there. */
 export function DesktopSection() {

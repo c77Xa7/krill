@@ -50,3 +50,32 @@ describe('look', () => {
     expect(parseTheme(theme)).toEqual(theme)
   })
 })
+
+describe('Lively colours', () => {
+  it('change on every press, stay apart, and Classic gets its own accents back', async () => {
+    const { LIVELY_COLORS, classic, contrastRatio, parseTheme, shuffled } = await import('./theme')
+    const start = { mode: 'dark' as const, accents: { dark: '#123456', light: '#654321' } }
+    let theme = shuffled(start)
+    for (let i = 0; i < 200; i++) {
+      const next = shuffled(theme)
+      expect(next.blocks?.[0]).not.toBe(theme.blocks?.[0])
+      expect(next.blocks?.[1]).not.toBe(theme.blocks?.[1])
+      const inSight = next.blocks?.slice(0, 3)
+      expect(inSight).not.toContain(next.accents.dark)
+      expect(inSight).not.toContain(next.accents.light)
+      expect(parseTheme(JSON.parse(JSON.stringify(next)))).toEqual(next)
+      theme = next
+    }
+    expect(classic(theme)).toEqual(start)
+    // The text colours of the blocks (index.css) are readable on all of them.
+    for (const block of LIVELY_COLORS)
+      for (const text of ['#0F0F10', '#1A1A1C', '#3D0000', '#03280E'])
+        expect(contrastRatio(block, text)).toBeGreaterThan(4.5)
+  })
+
+  it('takes no other blocks than its own', async () => {
+    const { parseTheme } = await import('./theme')
+    const theme = { mode: 'dark', look: 'lively', accents: { dark: '#C6FF00', light: '#FF2E88' } }
+    expect(parseTheme({ ...theme, blocks: ['red', 'red', 'red', 'red', 'red'] })).toEqual(theme)
+  })
+})

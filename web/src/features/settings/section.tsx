@@ -139,19 +139,16 @@ function leadsTo(title: string, hash: string) {
 
 /** A Settings card that opens a dialog with the sections of one area (Appearance, File
  * management…), each under its own heading. `sections` are the
- * titles of the sections inside, in order. With `button` it is a plain button with the description
- * beside it, as two cells of the caller's grid. */
+ * titles of the sections inside, in order. Without a description it is a plain button. */
 export function SettingsGroup({
   title,
   description,
   sections,
-  button = false,
   children,
 }: {
   title: string
-  description: string
+  description?: string
   sections: string[]
-  button?: boolean
   children: ReactNode
 }) {
   // /settings#subsonic opens the group holding "Subsonic apps". Each new visit to such a link opens
@@ -168,17 +165,12 @@ export function SettingsGroup({
   const Icon = ICONS[title] ?? Settings
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {button ? (
-        <>
-          <DialogTrigger asChild>
-            <Button variant="outline" aria-describedby={`${id}-d`}>
-              <Icon aria-hidden="true" /> {title}
-            </Button>
-          </DialogTrigger>
-          <p id={`${id}-d`} className="text-sm text-muted-foreground">
-            {description}
-          </p>
-        </>
+      {!description ? (
+        <DialogTrigger asChild>
+          <Button variant="outline">
+            <Icon aria-hidden="true" /> {title}
+          </Button>
+        </DialogTrigger>
       ) : (
         // The title is the button (its name); it stretches over the card, and the description describes it.
         <div className={`${CARD} ${CARD_FOCUS} relative h-full items-start p-5`}>
@@ -202,6 +194,7 @@ export function SettingsGroup({
       )}
       <DialogContent
         className="max-w-3xl overflow-y-auto max-md:h-[92dvh]"
+        {...(!description && { 'aria-describedby': undefined })}
         onOpenAutoFocus={(e) => {
           if (!match) return
           e.preventDefault()
@@ -215,7 +208,7 @@ export function SettingsGroup({
         </DialogClose>
         <div>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="mt-1 max-w-[65ch]">{description}</DialogDescription>
+          {description && <DialogDescription className="mt-1 max-w-[65ch]">{description}</DialogDescription>}
         </div>
         <InGroup.Provider value={true}>
           <div className="flex flex-col gap-4">{children}</div>

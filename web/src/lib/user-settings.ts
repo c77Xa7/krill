@@ -18,7 +18,23 @@ export async function getUserSettings(): Promise<UserSettings> {
   return all
 }
 
+/** The newest save of each key that is not done yet. */
+const saves = new Map<string, { done: Promise<unknown> }>()
+
+/** One save at a time for each key: of quick changes sent together, an older one could land last. Those
+ * in between are not sent. */
 export function putUserSetting(key: string, value: unknown) {
   savedSettings.set({ ...savedSettings.get(), [key]: value })
-  return call(getClient().PUT('/api/me/settings/{key}', { params: { path: { key } }, body: { value } }))
+  const before = saves.get(key)
+  const save = { done: Promise.resolve() as Promise<unknown> }
+  const send = () =>
+    call(getClient().PUT('/api/me/settings/{key}', { params: { path: { key } }, body: { value } }))
+  const sent = before ? before.done.then(() => (saves.get(key) === save ? send() : undefined)) : send()
+  save.done = sent
+    .catch(() => undefined)
+    .then(() => {
+      if (saves.get(key) === save) saves.delete(key)
+    })
+  saves.set(key, save)
+  return sent
 }

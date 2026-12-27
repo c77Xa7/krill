@@ -116,6 +116,8 @@ export interface KrillPlayerPlugin {
    * Android's page where the user allows it. */
   carMixes(): Promise<{ allowed: boolean }>
   allowCarMixes(): Promise<void>
+  /** Whether Google Play has a newer version; false for an app installed in another way. */
+  updateAvailable(): Promise<{ available: boolean }>
   /** The app without a server: its stations and mixes (JSON lists), for Android Auto. */
   setLocal(options: { stations: string; mixes: string }): Promise<void>
   loadSource(options: { source: EngineSource; autoplay: boolean; startAt: number }): Promise<void>

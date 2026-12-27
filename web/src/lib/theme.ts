@@ -14,6 +14,11 @@ export interface ThemePrefs {
   /** Not there: classic. */
   look?: Look
   accents: Record<ResolvedMode, string>
+  /** Lively's blocks, LIVELY_COLORS in the order of --block-1 to --block-5 in index.css. Not there:
+   * the website's. */
+  blocks?: string[]
+  /** The accents Classic had, for going back to it from Lively, which brings its own. */
+  classic?: Record<ResolvedMode, string>
 }
 
 export const DEFAULT_THEME: ThemePrefs = {
@@ -39,6 +44,41 @@ export const PRESETS: { name: string; hex: string; modes?: ResolvedMode[] }[] = 
   { name: 'Chalk', hex: '#F5F5F0', modes: ['dark'] },
 ]
 
+/** Lively's blocks of colour: black text is readable on each. */
+export const LIVELY_COLORS = ['#00E5A0', '#FF5F1F', '#FFE600', '#C6FF00', '#FF2E88']
+/** Accents Lively picks from, those that stand out on the mode's panels. */
+const LIVELY_ACCENTS: Record<ResolvedMode, string[]> = {
+  dark: ['#0266FC', ...LIVELY_COLORS],
+  light: ['#0266FC', '#7B2CFF', '#FF2E88', '#FF5F1F'],
+}
+
+/** Lively in new colours: other blocks than now, and accents that none of the three blocks always in
+ * sight (details, player, round buttons) has. */
+export function shuffled(prefs: ThemePrefs): ThemePrefs {
+  const now = prefs.blocks ?? LIVELY_COLORS
+  let blocks = now
+  while (blocks[0] === now[0] || blocks[1] === now[1])
+    blocks = LIVELY_COLORS.map((hex) => ({ hex, at: Math.random() }))
+      .sort((a, b) => a.at - b.at)
+      .map((c) => c.hex)
+  const accent = (mode: ResolvedMode) => {
+    const free = LIVELY_ACCENTS[mode].filter((c) => !blocks.slice(0, 3).includes(c))
+    return free[Math.floor(Math.random() * free.length)]
+  }
+  return {
+    ...prefs,
+    look: 'lively',
+    blocks,
+    accents: { dark: accent('dark'), light: accent('light') },
+    classic: prefs.look === 'lively' ? prefs.classic : prefs.accents,
+  }
+}
+
+/** Classic, in the accents it had. */
+export function classic({ mode, accents, classic }: ThemePrefs): ThemePrefs {
+  return { mode, accents: classic ?? accents }
+}
+
 /** Panel colour per mode: what the accent sits on. */
 export const SURFACE: Record<ResolvedMode, string> = { dark: '#1F2B2D', light: '#E0DEDA' }
 
@@ -53,17 +93,29 @@ export function accentWarning(hex: string, mode: ResolvedMode): string | null {
     : null
 }
 
+function parseAccents(a: Partial<ThemePrefs['accents']> | undefined): ThemePrefs['accents'] | null {
+  if (!a || !isHex(a.dark ?? '') || !isHex(a.light ?? '')) return null
+  return { dark: a.dark as string, light: a.light as string }
+}
+
 /** Accept a stored value only if it has the right shape. */
 export function parseTheme(v: unknown): ThemePrefs | null {
   if (!v || typeof v !== 'object') return null
   const t = v as Partial<ThemePrefs>
   const modeOk = t.mode === 'dark' || t.mode === 'light' || t.mode === 'system'
-  const a = t.accents
-  if (!modeOk || !a || !isHex(a.dark ?? '') || !isHex(a.light ?? '')) return null
+  const accents = parseAccents(t.accents)
+  if (!modeOk || !accents) return null
+  const before = parseAccents(t.classic)
+  const blocks = t.blocks
+  const blocksOk = Array.isArray(blocks) && [...blocks].sort().join() === [...LIVELY_COLORS].sort().join()
   return {
     mode: t.mode as Mode,
-    ...(t.look === 'lively' && { look: t.look }),
-    accents: { dark: a.dark, light: a.light },
+    ...(t.look === 'lively' && {
+      look: t.look,
+      ...(blocksOk && { blocks }),
+      ...(before && { classic: before }),
+    }),
+    accents,
   }
 }
 
@@ -136,6 +188,9 @@ export function applyTheme(prefs: ThemePrefs = themeStore.get()) {
   const lively = prefs.look === 'lively'
   root.classList.toggle('dark', resolved === 'dark')
   root.dataset.look = lively ? 'lively' : 'classic'
+  LIVELY_COLORS.forEach((_, i) =>
+    root.style.setProperty(`--block-${i + 1}`, (lively && prefs.blocks?.[i]) || null),
+  )
   const accent = prefs.accents[resolved]
   const onAccent = accentForeground(accent)
   root.style.setProperty('--krill-accent', accent)
@@ -174,7 +229,8 @@ export function useTheme() {
     ...prefs,
     resolvedMode,
     setMode: (mode: Mode) => themeStore.set({ ...prefs, mode }),
-    setLook: (look: Look) => themeStore.set({ ...prefs, look }),
+    /** Lively gets new colours each time. */
+    setLook: (look: Look) => themeStore.set(look === 'lively' ? shuffled(prefs) : classic(prefs)),
     setAccent: (m: ResolvedMode, hex: string) =>
       themeStore.set({ ...prefs, accents: { ...prefs.accents, [m]: hex.toUpperCase() } }),
   }

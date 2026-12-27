@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { toast as sonner, type Action, type ExternalToast } from 'sonner'
 
 import { isPhoneLayout } from '@/lib/phone'
+import { isNative } from '@/lib/platform'
 import { createMemoryValue, createStoredValue } from '@/lib/store'
 
 /** One toast at a time: the rest wait their turn, and the one on screen carries how many wait in
@@ -30,8 +31,9 @@ interface Entry {
 }
 
 export type ToastStyle = 'toast' | 'bubble'
-/** Kept per device: a phone and a desktop have different room for them. */
-export const toastStyle = createStoredValue<ToastStyle>('krill.toastStyle', 'toast')
+/** Kept per device: a phone and a desktop have different room for them. The Android app starts with the
+ * bubble. */
+export const toastStyle = createStoredValue<ToastStyle>('krill.toastStyle', isNative() ? 'bubble' : 'toast')
 
 export type Bubble = { message: ReactNode; done: boolean; progress: Progress | null; open: () => void }
 /** The job on screen as a bubble. */

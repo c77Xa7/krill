@@ -84,8 +84,9 @@ Closing the window quits Krill (and stops the music).
 
 ## Updates
 
-**Settings → Version History → Updates → Check for updates** asks GitHub for the newest release and offers it. It asks
-only when you press it. To be told when Krill starts, let your own Krill server hand out the installer:
+**Settings → Version History → Updates → Check for updates** asks GitHub for the newest release and offers it. Krill also
+asks when it opens, unless **Check for updates when Krill opens** is off there. Your own Krill server can hand out the
+installer too:
 
 1. Download the newer installer (above) and copy it, **keeping its name**
    `Krill_<version>_x64-setup.exe`, into the server's data folder under `downloads`

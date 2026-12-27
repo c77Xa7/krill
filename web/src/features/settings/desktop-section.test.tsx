@@ -47,6 +47,7 @@ function setup(offered: string | null, onGitHub?: string) {
 
 afterEach(() => {
   fetchMock.mockReset()
+  localStorage.removeItem('krill.checkUpdates')
   clearMocks()
   delete (globalThis as { isTauri?: boolean }).isTauri
 })
@@ -72,19 +73,26 @@ describe('Settings → Windows app', () => {
     ])
   })
 
-  it('asks GitHub only when told to, and offers what is newer there', async () => {
+  it('asks GitHub as Krill opens, and offers what is newer there', async () => {
     const calls = setup('0.1.9', 'v0.3.0')
-    const check = await screen.findByRole('button', { name: 'Check for updates' })
-    await vi.waitFor(() => expect(check).toBeEnabled())
-    const asked = () => fetchMock.mock.calls.filter(([to]) => new Request(to).url.includes('github'))
-    expect(asked()).toHaveLength(0)
-    await userEvent.click(check)
     await userEvent.click(await screen.findByRole('button', { name: 'Download update' }))
-    expect(asked()).toHaveLength(1)
     expect(calls).toContainEqual([
       'plugin:opener|open_url',
       { url: 'https://github.com/c77Xa7/krill/releases/latest/download/Krill-Windows-App.exe' },
     ])
+  })
+
+  it('asks GitHub only when told to, with the check on opening off', async () => {
+    localStorage.setItem('krill.checkUpdates', 'false')
+    setup('0.1.9', 'v0.3.0')
+    const check = await screen.findByRole('button', { name: 'Check for updates' })
+    await vi.waitFor(() => expect(check).toBeEnabled())
+    expect(screen.getByRole('checkbox', { name: 'Check for updates when Krill opens' })).not.toBeChecked()
+    const asked = () => fetchMock.mock.calls.filter(([to]) => new Request(to).url.includes('github'))
+    expect(asked()).toHaveLength(0)
+    await userEvent.click(check)
+    expect(await screen.findByRole('button', { name: 'Download update' })).toBeInTheDocument()
+    expect(asked()).toHaveLength(1)
   })
 
   it('works without a server, and says so when GitHub does not answer', async () => {

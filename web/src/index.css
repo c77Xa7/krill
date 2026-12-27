@@ -1160,11 +1160,17 @@ div[data-lifted] {
 }
 
 /* Settings › Appearance › Style, Lively: the website's look. Thick ink lines, long hard shadows that
-   buttons sink all the way into, paper and slate panels on the accent, yellow under the pointer, and
+   buttons sink all the way into, paper and slate panels on the accent, a colour under the pointer, and
    Settings' cards each in a colour of the brand. */
 html[data-look='lively'] {
   --ink: #0f0f10;
-  --yellow: #ffe600;
+  /* Its blocks: details, player, round buttons and hover, and two more for Settings' cards. Pressing
+     Lively in Settings puts them in another order (lib/theme.ts). */
+  --block-1: #00e5a0;
+  --block-2: #ff5f1f;
+  --block-3: #ffe600;
+  --block-4: #c6ff00;
+  --block-5: #ff2e88;
   --page: #f2f0ec;
   --surface: #f2f0ec;
   --surface-raised: #ffffff;
@@ -1221,30 +1227,30 @@ html[data-look='lively'] {
     & .press.hover\:bg-accent:hover:not(:disabled) {
       --foreground: var(--ink);
       --muted-foreground: var(--ink);
-      background-color: var(--yellow);
+      background-color: var(--block-3);
       color: var(--ink);
     }
   }
   & [data-tiles] > * {
     --foreground: var(--ink);
     --muted-foreground: var(--ink);
-    --tile: #c6ff00;
+    --tile: var(--block-4);
     background-color: var(--tile);
     color: var(--ink);
     &:nth-child(6n + 2) {
-      --tile: #ff2e88;
+      --tile: var(--block-5);
     }
     &:nth-child(6n + 3) {
-      --tile: #ffe600;
+      --tile: var(--block-3);
     }
     &:nth-child(6n + 4) {
-      --tile: #ff5f1f;
+      --tile: var(--block-2);
     }
     &:nth-child(6n + 5) {
       --tile: #ffffff;
     }
     &:nth-child(6n) {
-      --tile: #00e5a0;
+      --tile: var(--block-1);
     }
   }
   /* The accent's own places: the header with the logo (whose plug is in the accent too), on phones the
@@ -1275,14 +1281,14 @@ html[data-look='lively'] {
   & footer.panel:not(.player-accent),
   & [data-mini-player]:not(.player-accent),
   & main:has(> * > [data-np-scroller]) {
-    --surface: #00e5a0;
+    --surface: var(--block-1);
     --surface-raised: #ffffff;
     --fg: var(--ink);
-    --fg-muted: #2a2a2d;
+    --fg-muted: #1a1a1c;
     --caret: #000000;
-    --danger: #5c0000;
+    --danger: #3d0000;
     --danger-fg: #ffffff;
-    --ok: #063b16;
+    --ok: #03280e;
     --background: var(--surface);
     --card: var(--surface);
     --card-foreground: var(--fg);
@@ -1305,20 +1311,19 @@ html[data-look='lively'] {
   & footer.panel:not(.player-accent),
   & [data-mini-player]:not(.player-accent),
   & main:has(> * > [data-np-scroller]) {
-    --surface: #ff5f1f;
-    --fg-muted: var(--ink);
+    --surface: var(--block-2);
   }
-  /* Every round button is the same yellow; one that is switched on is black. */
+  /* Every round button is the same colour; one that is switched on is black. */
   & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']),
   & [data-round] button.rounded-full {
     --foreground: var(--ink);
     --muted-foreground: var(--ink);
     border-color: var(--outline);
-    background-color: var(--yellow);
+    background-color: var(--block-3);
     color: var(--ink);
     &.text-primary {
       background-color: var(--ink);
-      color: var(--yellow);
+      color: var(--block-3);
     }
     @media (hover: hover) {
       &:hover:not(:disabled) {

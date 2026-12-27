@@ -25,7 +25,7 @@ export function AppearanceSection() {
   return (
     <Section
       title="Theme"
-      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour. Your choice follows you to every device you sign in on."
+      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour: press it again for new colours. Your choice follows you to every device you sign in on."
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-56">
