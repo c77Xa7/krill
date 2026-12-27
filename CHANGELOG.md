@@ -6,6 +6,12 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Changed
+- In Lively the menu's buttons and its light and dark switch are coloured.
+- Track rows on phones stay white when Lively colours the main panel, so they are easier to read.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

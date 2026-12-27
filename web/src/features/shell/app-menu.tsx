@@ -102,10 +102,10 @@ export function AppMenu({
           {waiting > 0 && <Waiting count={waiting} className="absolute -top-1 -right-1" />}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align={align} className="flex w-80 flex-col gap-3">
+      <PopoverContent data-app-menu="" align={align} className="flex w-80 flex-col gap-3">
         <ModeSwitch />
         {!local && (
-          <div className="grid grid-cols-3 gap-2">
+          <div data-tiles="" className="grid grid-cols-3 gap-2">
             <Button
               variant="outline"
               className={TILE}
@@ -130,7 +130,7 @@ export function AppMenu({
             {deletes && <EmptyTrashButton open={open} onDone={() => setOpen(false)} />}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2">
+        <div data-menu-foot="" className="grid grid-cols-2 gap-2">
           {/* One button in two parts, 2:1: whose profile this is, and out of it. */}
           {local ? (
             <Button variant="outline" className="h-12 text-[13px]" asChild>

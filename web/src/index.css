@@ -1259,6 +1259,32 @@ html[data-look='lively'] {
       --tile: var(--block-1);
     }
   }
+  /* The menu at the top right: the light and dark switch, the buttons and the profile each in a colour,
+     white under the pointer. */
+  & [data-app-menu] {
+    & [role='radiogroup'] {
+      @apply lively-block;
+      --surface: var(--block-1);
+    }
+    & [data-tiles] > :nth-child(5) {
+      --tile: var(--block-4);
+    }
+    & [data-menu-foot] .press {
+      --foreground: var(--ink);
+      --muted-foreground: var(--ink);
+      --tile: var(--block-5);
+      background-color: var(--tile);
+      color: var(--ink);
+    }
+    & [data-menu-foot] > .press:last-child {
+      --tile: var(--block-3);
+    }
+    @media (hover: hover) {
+      & .press.hover\:bg-accent:hover:not(:disabled) {
+        background-color: #ffffff;
+      }
+    }
+  }
   /* The strip under a phone's status bar, whose icons are black here (lib/theme.ts). */
   @media (width < 64rem) {
     & body::before {
@@ -1317,6 +1343,10 @@ html[data-look='lively'] {
     }
     &[data-main-color] .grid-page:has(main.grid-bg) {
       background-color: color-mix(in srgb, var(--block-1), #ffffff 25%);
+    }
+    /* Track rows are white cards, as on wide screens. */
+    &[data-main-color] main.grid-bg [data-track-row] {
+      --surface: var(--surface-raised);
     }
   }
   /* Every round button is the same colour; one that is switched on is black. */

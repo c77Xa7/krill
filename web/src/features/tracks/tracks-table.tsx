@@ -441,6 +441,7 @@ export function TracksTable({
                   return (
                     <tr
                       key={v.key}
+                      data-track-row=""
                       data-index={v.index}
                       aria-rowindex={v.index + 2}
                       aria-selected={isSelected || undefined}

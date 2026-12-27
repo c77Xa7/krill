@@ -844,6 +844,15 @@ for (const mode of ['dark', 'light'] as const)
         await page.screenshot({
           path: `test-results/screens/lively-${mode}-${width}${path.replace('/', '-')}.png`,
         })
+        if (path !== '/tracks') continue
+        expect(await back('[data-track-row]')).toBe('rgb(255, 255, 255)')
+        // The menu's buttons are coloured too.
+        await page.getByRole('button', { name: /^Menu/ }).click()
+        await page.waitForTimeout(600)
+        expect(await back('[data-app-menu] [data-tiles] > *')).toBe(colour[0])
+        expect(await axe(page), `menu at ${width}`).toEqual([])
+        await page.screenshot({ path: `test-results/screens/lively-${mode}-${width}-menu.png` })
+        await page.keyboard.press('Escape')
       }
     }
     await page.getByRole('button', { name: 'Appearance' }).click()

@@ -226,6 +226,7 @@ export function LocalTracksTable({
                 onHold={() => hold(ids, index)}
               >
                 <tr
+                  data-track-row=""
                   // Clicking a row shows the track in the Info panel; the title link opens its page.
                   // Ctrl/Cmd- and Shift-click, or touch and hold, select rows instead. Phones have no Info panel: a tap
                   // plays from that row (the title is not a link there).
