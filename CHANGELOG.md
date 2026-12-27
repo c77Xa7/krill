@@ -6,6 +6,21 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Added
+- Lively can colour the main panel behind your albums, tracks and labels too: tick it under the style in Settings →
+  Appearance.
+- In Lively the tabs at the bottom of the phone have a colour of their own.
+
+### Changed
+- Every press on Lively now changes every colour. The space around the panels stays plain light or dark.
+
+### Fixed
+- Lively's header often stayed the same blue. It has a colour of its own now.
+- On a slow connection, a setting or favourite changed right after opening a page could flip back.
+- Looking something up on MusicBrainz tries again when MusicBrainz does not answer, instead of failing at once.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

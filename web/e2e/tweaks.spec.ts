@@ -800,16 +800,28 @@ for (const mode of ['dark', 'light'] as const)
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
     const style = page.getByRole('radiogroup', { name: 'Style' })
+    const around = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const plainAround = await around()
     await style.getByRole('radio', { name: 'Lively' }).click()
     const root = page.locator('html')
     await expect(root).toHaveAttribute('data-look', 'lively')
     // Other colours on every press.
     const colours = () => root.evaluate((e) => e.style.cssText)
+    const back = (selector: string) =>
+      page
+        .locator(selector)
+        .filter({ visible: true })
+        .first()
+        .evaluate((e) => getComputedStyle(e).backgroundColor)
     for (let i = 0; i < 3; i++) {
       const before = await colours()
       await style.getByRole('radio', { name: 'Lively' }).click()
       await expect.poll(colours).not.toBe(before)
     }
+    expect(await around()).toBe(plainAround) // the space around the panels is never coloured
+    const plain = await back('main.grid-bg')
+    await page.getByRole('checkbox', { name: 'Colour the main panel too' }).check()
+    await expect.poll(() => back('main.grid-bg')).not.toBe(plain)
     await page.waitForTimeout(300) // the colours fade over
     expect(await axe(page)).toEqual([])
     await page.keyboard.press('Escape')
@@ -821,6 +833,13 @@ for (const mode of ['dark', 'light'] as const)
         await page.goto(path)
         await expect(root).toHaveAttribute('data-look', 'lively')
         await page.waitForLoadState('networkidle')
+        const phone = width < 1024
+        const colour = [
+          await back(phone ? '[data-top-bar]' : 'main [data-browse-header]'),
+          await back(phone ? '.grid-page' : 'main.grid-bg'),
+          await back(phone ? '[data-bottom-bar] > .panel' : 'aside.panel'),
+        ]
+        expect(new Set(colour).size, colour.join()).toBe(3)
         expect(await axe(page), `${path} at ${width}`).toEqual([])
         await page.screenshot({
           path: `test-results/screens/lively-${mode}-${width}${path.replace('/', '-')}.png`,

@@ -38,6 +38,8 @@ TIMEOUT = 20.0
 # when it is loaded, whoever asks, with Retry-After: 1. Each try has the same chance, so waiting
 # longer between tries does not help: ask again at the pace it names, often enough to get through.
 ATTEMPTS = 25
+# When it is overloaded a connection can also hang with no answer at all; a new one often works.
+SILENT_TRIES = 3
 COVER_TIMEOUT = 40.0  # the Cover Art Archive often takes longer than MusicBrainz to answer
 COVER_TRIES = 2
 RETRY_WAIT = 1.0  # seconds, never below the server's Retry-After
@@ -104,10 +106,19 @@ class Client:
         await self.http.aclose()
 
     async def get(self, path: str, **params: str | int) -> dict[str, Any]:
+        silent = 0
         for attempt in range(ATTEMPTS):
             await limiter.wait()
             try:
                 r = await self.http.get(f"{API}/{path}", params={**params, "fmt": "json"})
+            except httpx.TransportError as e:
+                silent += 1
+                if silent < SILENT_TRIES:
+                    continue
+                raise MusicBrainzError(
+                    "MusicBrainz is not answering at the moment; try again in a few minutes."
+                    f" ({type(e).__name__})"
+                ) from e
             except httpx.HTTPError as e:
                 raise MusicBrainzError(f"MusicBrainz could not be reached ({e}).") from e
             if r.status_code == 503:

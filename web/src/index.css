@@ -809,26 +809,33 @@ html[data-growing]::view-transition-new(item) {
 
 /* Seek and volume sliders: a thick outlined track filled up to --fill with the accent. */
 /* The phone's seek bar (DESIGN.md 3): a thumb big enough to drag with a thumb. */
-/* Lively: the colours of what lies on the accent itself. */
-@utility on-accent {
-  --foreground: var(--krill-accent-fg);
-  --muted-foreground: var(--krill-accent-fg);
-  --primary: var(--krill-accent-fg);
-  --primary-foreground: var(--krill-accent);
-  --accent: color-mix(in oklab, var(--krill-accent), var(--krill-accent-fg) 16%);
-  --accent-foreground: var(--krill-accent-fg);
-  --ring: var(--krill-accent-fg);
-  color: var(--krill-accent-fg);
-  & [aria-label='krill'] rect {
-    fill: var(--krill-accent-fg);
-  }
-  & .bg-surface-raised {
-    --foreground: var(--fg);
-    --muted-foreground: var(--fg-muted);
-    --primary: var(--krill-accent);
-    --primary-foreground: var(--krill-accent-fg);
-    color: var(--fg);
-  }
+/* What lies on one of Lively's blocks of colour, its --surface: black stands out on them all. */
+@utility lively-block {
+  --surface-raised: #ffffff;
+  --fg: var(--ink);
+  --fg-muted: #1a1a1c;
+  --caret: #000000;
+  --danger: #3d0000;
+  --danger-fg: #ffffff;
+  --ok: #03280e;
+  --background: var(--surface);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --foreground: var(--fg);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--fg);
+  --muted: var(--surface-raised);
+  --muted-foreground: var(--fg-muted);
+  --accent: color-mix(in oklab, var(--surface), #ffffff 45%);
+  --accent-foreground: var(--fg);
+  --destructive: var(--danger);
+  --ring: var(--ink);
+  --krill-accent: var(--ink);
+  --krill-accent-fg: #ffffff;
+  background-color: var(--surface);
+  color: var(--fg);
 }
 
 @utility krill-range-lg {
@@ -1160,12 +1167,12 @@ div[data-lifted] {
 }
 
 /* Settings › Appearance › Style, Lively: the website's look. Thick ink lines, long hard shadows that
-   buttons sink all the way into, paper and slate panels on the accent, a colour under the pointer, and
+   buttons sink all the way into, paper and slate panels, a colour under the pointer, blocks of colour, and
    Settings' cards each in a colour of the brand. */
 html[data-look='lively'] {
   --ink: #0f0f10;
-  /* Its blocks: details, player, round buttons and hover, and two more for Settings' cards. Pressing
-     Lively in Settings puts them in another order (lib/theme.ts). */
+  /* Its blocks: details, player, round buttons and hover, the header, and the phone's tabs. Settings'
+     cards take turns. Pressing Lively in Settings puts them in another order (lib/theme.ts). */
   --block-1: #00e5a0;
   --block-2: #ff5f1f;
   --block-3: #ffe600;
@@ -1174,7 +1181,6 @@ html[data-look='lively'] {
   --page: #f2f0ec;
   --surface: #f2f0ec;
   --surface-raised: #ffffff;
-  --backdrop: var(--krill-accent);
   --background: var(--surface); /* text on a chosen tab, not the backdrop here */
   --outline: var(--ink);
   --shadow: var(--ink);
@@ -1253,65 +1259,65 @@ html[data-look='lively'] {
       --tile: var(--block-1);
     }
   }
-  /* The accent's own places: the header with the logo (whose plug is in the accent too), on phones the
-     bar at the top, and the sign-in page. */
-  & [data-on-accent] {
-    @apply on-accent;
-  }
-  & [data-browse-header][class*='max-lg:bg-surface'] {
-    @apply on-accent;
-    background-color: var(--krill-accent);
-  }
-  @media (width >= 64rem) {
-    & .grid-bg [data-browse-header] {
-      @apply on-accent;
-      background-color: var(--krill-accent);
-    }
-  }
+  /* The strip under a phone's status bar, whose icons are black here (lib/theme.ts). */
   @media (width < 64rem) {
-    & [data-top-bar],
-    & .grid-page:has(main > [data-on-accent]),
     & body::before {
-      background-color: var(--krill-accent);
+      background-color: var(--block-4);
     }
   }
-  /* Blocks of a colour of their own, the same in light and dark mode: the details panel, and what is
-     playing (which keeps the accent when Settings gives it that). Black is what stands out on them. */
+  /* Blocks of a colour of their own, the same in light and dark mode: the details panel, the header
+     with the logo (on phones the bar at the top), the phone's tabs, the main panel when Settings
+     colours it, and what is playing (which keeps the accent when Settings gives it that). Black is
+     what stands out on them. */
   & aside.panel,
+  & [data-top-bar],
+  & [data-browse-header][class*='max-lg:bg-surface'],
+  & [data-bottom-bar] > .panel,
+  &[data-main-color] main.grid-bg,
   & footer.panel:not(.player-accent),
   & [data-mini-player]:not(.player-accent),
   & main:has(> * > [data-np-scroller]) {
+    @apply lively-block;
+  }
+  @media (width >= 64rem) {
+    & .grid-bg [data-browse-header] {
+      @apply lively-block;
+    }
+  }
+  & aside.panel {
     --surface: var(--block-1);
-    --surface-raised: #ffffff;
-    --fg: var(--ink);
-    --fg-muted: #1a1a1c;
-    --caret: #000000;
-    --danger: #3d0000;
-    --danger-fg: #ffffff;
-    --ok: #03280e;
-    --background: var(--surface);
-    --card: var(--surface);
-    --card-foreground: var(--fg);
-    --foreground: var(--fg);
-    --primary: var(--ink);
-    --primary-foreground: #ffffff;
-    --secondary: var(--surface-raised);
-    --secondary-foreground: var(--fg);
-    --muted: var(--surface-raised);
-    --muted-foreground: var(--fg-muted);
-    --accent: color-mix(in oklab, var(--surface), #ffffff 45%);
-    --accent-foreground: var(--fg);
-    --destructive: var(--danger);
-    --ring: var(--ink);
-    --krill-accent: var(--ink);
-    --krill-accent-fg: #ffffff;
-    background-color: var(--surface);
-    color: var(--fg);
   }
   & footer.panel:not(.player-accent),
   & [data-mini-player]:not(.player-accent),
   & main:has(> * > [data-np-scroller]) {
     --surface: var(--block-2);
+  }
+  & [data-top-bar],
+  & [data-browse-header][class*='max-lg:bg-surface'] {
+    --surface: var(--block-4);
+  }
+  @media (width >= 64rem) {
+    & .grid-bg [data-browse-header] {
+      --surface: var(--block-4);
+    }
+  }
+  & [data-bottom-bar] > .panel {
+    --surface: var(--block-5);
+  }
+  /* A big area full of text: a lighter shade, on which a selected row is readable too. */
+  &[data-main-color] main.grid-bg {
+    --surface: color-mix(in srgb, var(--block-5), #ffffff 25%);
+    --page: var(--surface);
+  }
+  /* Phones: the colour is on the page, under the background pattern, and not that of the tabs. */
+  @media (width < 64rem) {
+    &[data-main-color] main.grid-bg {
+      --surface: color-mix(in srgb, var(--block-1), #ffffff 25%);
+      background-color: transparent;
+    }
+    &[data-main-color] .grid-page:has(main.grid-bg) {
+      background-color: color-mix(in srgb, var(--block-1), #ffffff 25%);
+    }
   }
   /* Every round button is the same colour; one that is switched on is black. */
   & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']),

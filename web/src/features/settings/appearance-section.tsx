@@ -33,6 +33,7 @@ export function AppearanceSection() {
         </div>
         <LookSwitch />
       </div>
+      <MainColorSwitch />
       <div className="grid gap-6 md:grid-cols-2">
         <AccentPicker mode="dark" />
         <AccentPicker mode="light" />
@@ -55,6 +56,23 @@ function LookSwitch() {
       value={look ?? 'classic'}
       onChange={setLook}
     />
+  )
+}
+
+/** Lively's extra: the panel behind the albums, tracks and so on in a colour too. */
+function MainColorSwitch() {
+  const { look, mainColor, setMainColor } = useTheme()
+  if (look !== 'lively') return null
+  return (
+    <label className="flex w-fit items-center gap-2 text-sm font-semibold">
+      <input
+        type="checkbox"
+        checked={!!mainColor}
+        onChange={(e) => setMainColor(e.target.checked)}
+        className="size-5 accent-[var(--krill-accent)]"
+      />
+      Colour the main panel too
+    </label>
   )
 }
 

@@ -58,15 +58,19 @@ describe('Lively colours', () => {
     let theme = shuffled(start)
     for (let i = 0; i < 200; i++) {
       const next = shuffled(theme)
-      expect(next.blocks?.[0]).not.toBe(theme.blocks?.[0])
-      expect(next.blocks?.[1]).not.toBe(theme.blocks?.[1])
-      const inSight = next.blocks?.slice(0, 3)
+      next.blocks?.forEach((c, i) => expect(c).not.toBe(theme.blocks?.[i]))
+      expect(next.accents.dark).not.toBe(theme.accents.dark)
+      expect(next.accents.light).not.toBe(theme.accents.light)
+      const inSight = next.blocks?.filter((_, i) => i !== 3)
       expect(inSight).not.toContain(next.accents.dark)
       expect(inSight).not.toContain(next.accents.light)
       expect(parseTheme(JSON.parse(JSON.stringify(next)))).toEqual(next)
       theme = next
     }
     expect(classic(theme)).toEqual(start)
+    // The main panel's colour stays chosen, for the next time.
+    const mainColor = shuffled({ ...start, mainColor: true })
+    expect(parseTheme(classic(mainColor))).toEqual({ ...start, mainColor: true })
     // The text colours of the blocks (index.css) are readable on all of them.
     for (const block of LIVELY_COLORS)
       for (const text of ['#0F0F10', '#1A1A1C', '#3D0000', '#03280E'])

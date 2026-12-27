@@ -20,7 +20,7 @@ interface AuthScreenProps {
 export function AuthScreen({ strong, light, intro, step, aside, children }: AuthScreenProps) {
   return (
     <main className="flex min-h-0 flex-1 flex-col px-4 py-6 sm:px-8 sm:py-8">
-      <header data-on-accent="" className="flex items-center justify-between">
+      <header className="flex items-center justify-between">
         <Wordmark className="text-[30px]" />
         {step !== undefined && (
           <ol className="flex items-center gap-1 text-[13px]" aria-label="Setup progress">

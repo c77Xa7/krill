@@ -271,6 +271,29 @@ async def test_busy_answers_are_retried(monkeypatch: pytest.MonkeyPatch) -> None
         assert len(waits) == musicbrainz.ATTEMPTS - 1
 
 
+async def test_no_answer_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request that gets no answer is asked again; after three the message says so."""
+    asked = 0
+    silent = 2
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal asked
+        asked += 1
+        if asked <= silent:
+            raise httpx.ReadTimeout("", request=request)
+        return httpx.Response(200, json={"releases": [{"id": RELEASE}]})
+
+    monkeypatch.setattr(musicbrainz, "transport_factory", lambda: httpx.MockTransport(handler))
+    monkeypatch.setattr(musicbrainz, "limiter", musicbrainz.RateLimiter(0))
+    async with musicbrainz.Client(CONTACT) as client:
+        found = await client.search_candidates("Artist", "Album")
+        assert [r["id"] for r in found] == [RELEASE]
+        asked, silent = 0, 99
+        with pytest.raises(musicbrainz.MusicBrainzError, match="not answering"):
+            await client.search_candidates("Artist", "Album")
+        assert asked == musicbrainz.SILENT_TRIES
+
+
 async def test_suggested_cover_replaces_the_folder_image(
     authed: AsyncClient, db: AsyncSession, music: Path, scanned: dict[str, Track],
     mb: FakeMusicBrainz,

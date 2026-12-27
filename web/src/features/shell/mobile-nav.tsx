@@ -45,7 +45,6 @@ export function MobileTopBar({ covered }: { covered: boolean }) {
     <div
       ref={ref}
       data-top-bar=""
-      data-on-accent=""
       inert={covered}
       className="sticky top-[calc(var(--safe-top)+var(--http-h,0px))] z-30 border-b-2 border-outline bg-surface lg:hidden"
     >
