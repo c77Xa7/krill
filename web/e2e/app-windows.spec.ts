@@ -89,7 +89,6 @@ test('connects over HTTP after the warning, keeps a device token and signs out',
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Apps and Services' }).click()
   const section = page.getByRole('dialog', { name: 'Apps and Services' })
-  await expect(section).toContainText('Krill for Windows 0.1.0')
   await section.getByLabel('Start with Windows').check()
   await expect(section.getByLabel('Start with Windows')).toBeChecked()
   await section.getByLabel('Minimise to the notification area').check()
@@ -127,9 +126,11 @@ test('on Linux it calls itself Krill for Linux', async ({ page, token, baseURL }
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Apps and Services' }).click()
   const section = page.getByRole('dialog', { name: 'Apps and Services' })
-  await expect(section).toContainText('Krill for Linux 0.1.0')
   await expect(section.getByLabel('Start when you sign in')).toBeVisible()
   await expect(section).not.toContainText('Start with Windows')
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Version History' }).click()
+  await expect(page.getByRole('dialog', { name: 'Version History' })).toContainText('Krill for Linux 0.1.0')
 })
 
 // Decision 210: the apps without a server. Nothing may be asked of a Krill server then.
@@ -191,6 +192,18 @@ test('goes on without a server, then brings its stations along to one', async ({
   })
   await moved.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(moved.getByText('1 station: 1 added, 0 updated, 0 skipped')).toBeVisible()
+  expect(await axe(page)).toEqual([])
+  await page.keyboard.press('Escape')
+  // An update: GitHub is asked when the button is pressed.
+  await page.route('https://api.github.com/repos/c77Xa7/krill/releases/latest', (r) =>
+    r.fulfill({ json: { tag_name: 'v99.0.0' } }),
+  )
+  await page.getByRole('button', { name: 'Version History' }).click()
+  const history = page.getByRole('dialog', { name: 'Version History' })
+  await expect(history).toContainText('Krill for Windows 0.1.0')
+  await history.getByRole('button', { name: 'Check for updates' }).click()
+  await expect(history.getByText('Version 99.0.0 is available.')).toBeVisible()
+  await expect(history.getByRole('button', { name: 'Download update' })).toBeVisible()
   expect(await axe(page)).toEqual([])
   // Still so after a restart.
   await page.reload()

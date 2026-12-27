@@ -196,6 +196,13 @@ test.describe('the Android app', () => {
     )
     await page.screenshot({ path: 'test-results/screens/android-settings.png' })
 
+    // Updates come from Google Play alone (decision 216).
+    await page.goto('/settings')
+    await page.getByRole('button', { name: 'Version History' }).click()
+    const history = page.getByRole('dialog', { name: 'Version History' })
+    await expect(history.getByRole('button', { name: 'Check on Google Play' })).toBeVisible()
+    await expect(history.getByRole('button', { name: 'Check for updates' })).toHaveCount(0)
+
     await page.goto(`/albums/${album.id}`)
     const cover = need(
       await page.getByRole('complementary', { name: 'Album' }).locator('div').nth(1).boundingBox(),

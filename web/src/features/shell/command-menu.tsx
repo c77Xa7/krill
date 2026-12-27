@@ -24,7 +24,7 @@ import { quickSearch } from '@/features/library/api'
 import { LIBRARY_TABS, LOCAL_TABS } from '@/features/settings/library-tabs'
 import { openAssistant } from '@/features/shell/context-panel'
 import { isLocal, useLocal } from '@/lib/connection'
-import { desktopSystem, isDesktop } from '@/lib/platform'
+import { desktopSystem, isAppShell, isDesktop } from '@/lib/platform'
 import { isOwner, mayEdit } from '@/lib/profile'
 
 const TAB_KEYWORDS: Record<string, string> = {
@@ -110,9 +110,10 @@ const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () =>
   { label: 'Subsonic Apps', keywords: 'app passwords credentials sign in device name' },
   { label: 'SoundCloud', keywords: 'client id secret follow accounts feed uploads mixes' },
   { label: 'Apps and Devices', keywords: 'signed-in devices sign out android windows phone' },
-  { label: `${desktopSystem()} App`, keywords: 'desktop update tray start', desktop: true },
+  { label: `${desktopSystem()} App`, keywords: 'desktop tray start', desktop: true },
   { label: 'Shared Links', keywords: 'share album link public expire revoke', needs: isOwner },
   { label: 'Suggest a Feature', keywords: 'feature request idea wish feedback' },
+  { label: 'Updates', keywords: 'check for update new version download google play', needs: isAppShell },
   { label: 'Changes', keywords: 'version history what is new changelog updates release' },
   { label: 'Backups', keywords: 'backup database time keep days retention restore', needs: isOwner },
 ]
@@ -125,6 +126,7 @@ const LOCAL_SETTINGS = [
   'Library Tabs',
   'Import from STATIC',
   'Suggest a Feature',
+  'Updates',
   'Changes',
 ]
 

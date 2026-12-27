@@ -1,6 +1,6 @@
-"""The app download page and update manifest (T11.7, T12.3, PROJECT.md 7.3): while the repository
-is private, the server hands out the apps the owner copies from GitHub into
-`<data_dir>/downloads`: the Android APK, the Windows installer and the Linux packages.
+"""The app download page and update manifest (T11.7, T12.3, PROJECT.md 7.3): the server hands
+out the apps the owner copies from a GitHub release into `<data_dir>/downloads`: the Android APK,
+the Windows installer and the Linux packages.
 
 Public on purpose: a phone or PC needs the app before it can sign in, and the files hold no
 secrets or library data. Only files named like the build output are served, picked by the

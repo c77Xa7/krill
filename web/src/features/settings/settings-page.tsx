@@ -66,9 +66,10 @@ import { FolderCleanupSection } from '@/features/settings/folder-cleanup-section
 import { LibraryTabsSection } from '@/features/settings/library-tabs'
 import { ProfilesSection, SignInSection } from '@/features/settings/profiles-section'
 import { RequestSection } from '@/features/settings/request-section'
+import { UpdatesSection } from '@/features/settings/updates-section'
 import { VersionsSection } from '@/features/settings/versions-section'
 import { ShareSection } from '@/features/share/settings-section'
-import { desktopSystem, isDesktop, isNative } from '@/lib/platform'
+import { desktopSystem, isAppShell, isDesktop, isNative } from '@/lib/platform'
 import { useLocal } from '@/lib/connection'
 import { useIsOwner, useMayEdit } from '@/lib/profile'
 
@@ -242,9 +243,10 @@ export function SettingsPage() {
           )}
           <SettingsGroup
             title="Version History"
-            description="What is new in Krill, what changed and what was fixed."
-            sections={['Changes']}
+            description={`What is new in Krill, what changed and what was fixed${isAppShell() ? ', and whether there is an update' : ''}.`}
+            sections={[...(isAppShell() ? ['Updates'] : []), 'Changes']}
           >
+            <UpdatesSection />
             <VersionsSection />
           </SettingsGroup>
         </div>

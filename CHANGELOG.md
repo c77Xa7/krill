@@ -6,6 +6,12 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- Check for updates in Settings → Version History, in the Windows and Linux apps, with or without a server. On Android
+  it opens Krill on Google Play.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

@@ -84,7 +84,8 @@ Closing the window quits Krill (and stops the music).
 
 ## Updates
 
-Your Krill server hands out the installer:
+**Settings → Version History → Updates → Check for updates** asks GitHub for the newest release and offers it. It asks
+only when you press it. To be told when Krill starts, let your own Krill server hand out the installer:
 
 1. Download the newer installer (above) and copy it, **keeping its name**
    `Krill_<version>_x64-setup.exe`, into the server's data folder under `downloads`
@@ -92,7 +93,7 @@ Your Krill server hands out the installer:
 2. The server serves the newest one at `/download/windows.exe` and lists it on the public
    `/download` page. `GET /api/apps/windows` is the update manifest the app reads.
 3. Krill for Windows shows "Krill for Windows <version> is available" when it starts, and
-   **Download update** in Settings. Both open the installer in your browser; run it and it
+   **Download update** in Settings → Version History. Both open the installer in your browser; run it and it
    upgrades Krill in place. Your settings (stored under `%LOCALAPPDATA%\io.github.c77xa7.krill`)
    and the device token are kept.
 
