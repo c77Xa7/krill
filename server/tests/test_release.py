@@ -1,6 +1,7 @@
 """Release versioning (T13.5): one version in every source, changelog sections by version."""
 
 import importlib.util
+import re
 import shutil
 import sys
 from datetime import date
@@ -59,3 +60,19 @@ def test_bump_check_and_notes(repo: Path) -> None:
 
 def test_cli_refuses_bad_versions() -> None:
     assert load().main(["check", "1.2"]) == 2
+
+
+def test_outside_build_tools_are_locked() -> None:
+    """Decision 217: a tag or branch can be moved to other code, a commit or digest cannot."""
+    root = Path(__file__).parents[2]
+    used = [
+        line
+        for f in (root / ".github/workflows").glob("*.yml")
+        for line in f.read_text("utf-8").splitlines()
+        if "uses:" in line
+    ]
+    assert used
+    assert [u for u in used if not re.search(r"@[0-9a-f]{40} # ", u)] == []
+    linux = (root / "apps/windows/linux.Dockerfile").read_text("utf-8")
+    assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", linux, re.M)
+    assert not re.search(r"curl[^\n]*\|", linux)  # no script straight from the web into a shell

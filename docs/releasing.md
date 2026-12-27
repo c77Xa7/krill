@@ -46,11 +46,26 @@ Which number to raise:
 
 ## Dry run
 
-The same workflow runs as a **dry run** on pull requests that change the release process
-(`release.yml`, `scripts/release.py`, `CHANGELOG.md`, the `Dockerfile`) and from **Actions →
-Release → Run workflow**. It builds everything and keeps the apps
+The same workflow runs as a **dry run** from **Actions → Release → Run workflow**. It builds everything and keeps the apps
 as workflow artifacts, but pushes no image and creates no release. Its version check
 only warns.
+
+## Outside build tools
+
+Everything the release build takes from others is locked to an exact version (decision 217), so a tool that is hacked
+later cannot get into Krill by itself:
+
+- `.github/workflows/*.yml`: each action by its commit, with its version in the comment; Node, Rust and BuildKit by version.
+- `apps/windows/linux.Dockerfile`: Ubuntu by digest; Node, rustup and the AppImage tools by version and checksum.
+- `Dockerfile`: Node, uv and the Dockerfile syntax by digest.
+
+Not locked: GitHub's own build machines, Ubuntu's and Debian's packages, and the Python image the server runs on, which
+bring security fixes. The packages of the apps themselves are locked by `pnpm-lock.yaml`, `Cargo.lock` and `uv.lock`.
+
+They no longer update by themselves. Every few months, and when one has a security fix: look up the new version's commit
+(`gh api repos/<owner>/<action>/commits/<tag> --jq .sha`), digest (`docker buildx imagetools inspect <image>`) or
+checksum, change it, and do a dry run before the next release. When `@tauri-apps/cli` changes, check which AppImage
+tools its `linuxdeploy.rs` downloads.
 
 ## Versions in the code
 
