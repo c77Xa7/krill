@@ -51,6 +51,7 @@ const ICONS: Record<string, LucideIcon> = {
   'Connect a Server': Server,
   'Android Auto': Car,
   'Import from MusicBee': Import,
+  'Import from STATIC': Import,
 }
 
 const CARD =
@@ -138,16 +139,19 @@ function leadsTo(title: string, hash: string) {
 
 /** A Settings card that opens a dialog with the sections of one area (Appearance, File
  * management…), each under its own heading. `sections` are the
- * titles of the sections inside, in order. */
+ * titles of the sections inside, in order. With `button` it is a plain button with the description
+ * beside it, as two cells of the caller's grid. */
 export function SettingsGroup({
   title,
   description,
   sections,
+  button = false,
   children,
 }: {
   title: string
   description: string
   sections: string[]
+  button?: boolean
   children: ReactNode
 }) {
   // /settings#subsonic opens the group holding "Subsonic apps". Each new visit to such a link opens
@@ -164,25 +168,38 @@ export function SettingsGroup({
   const Icon = ICONS[title] ?? Settings
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {/* The title is the button (its name); it stretches over the card, and the description describes it. */}
-      <div className={`${CARD} ${CARD_FOCUS} relative h-full items-start p-5`}>
-        <Icon className="size-6 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
+      {button ? (
+        <>
           <DialogTrigger asChild>
-            <button
-              type="button"
-              aria-describedby={`${id}-d`}
-              className="block text-left text-base font-bold outline-none after:absolute after:inset-0 after:rounded-lg"
-            >
-              {title}
-            </button>
+            <Button variant="outline" aria-describedby={`${id}-d`}>
+              <Icon aria-hidden="true" /> {title}
+            </Button>
           </DialogTrigger>
-          <p id={`${id}-d`} className="mt-1 text-[13px] font-normal text-muted-foreground">
+          <p id={`${id}-d`} className="text-sm text-muted-foreground">
             {description}
           </p>
+        </>
+      ) : (
+        // The title is the button (its name); it stretches over the card, and the description describes it.
+        <div className={`${CARD} ${CARD_FOCUS} relative h-full items-start p-5`}>
+          <Icon className="size-6 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                aria-describedby={`${id}-d`}
+                className="block text-left text-base font-bold outline-none after:absolute after:inset-0 after:rounded-lg"
+              >
+                {title}
+              </button>
+            </DialogTrigger>
+            <p id={`${id}-d`} className="mt-1 text-[13px] font-normal text-muted-foreground">
+              {description}
+            </p>
+          </div>
+          <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
         </div>
-        <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
-      </div>
+      )}
       <DialogContent
         className="max-w-3xl overflow-y-auto max-md:h-[92dvh]"
         onOpenAutoFocus={(e) => {

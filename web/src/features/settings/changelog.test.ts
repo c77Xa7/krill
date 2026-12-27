@@ -41,7 +41,7 @@ it('reads versions, dates and joined lines, and leaves out what is empty', () =>
 
 it('reads the real one', async () => {
   const { default: text } = await import('../../../../CHANGELOG.md?raw')
-  const [newest] = parseChangelog(text)
-  expect(newest.groups.map((g) => g.title)).toContain('Added')
-  expect(JSON.stringify(newest)).not.toContain('](')
+  const versions = parseChangelog(text)
+  expect(versions.at(-1)?.groups.map((g) => g.title)).toContain('Added')
+  expect(JSON.stringify(versions)).not.toContain('](')
 })

@@ -111,6 +111,13 @@ export function SettingsPage() {
                 to="/connect"
                 description="With a Krill server you also get your own music, on every device. Your stations and mixes can come along."
               />
+              <SettingsGroup
+                title="Import from STATIC"
+                description="Coming from the STATIC radio app? Bring your stations and mixes along."
+                sections={['Import from STATIC']}
+              >
+                <StaticImportSection />
+              </SettingsGroup>
               {isNative() && (
                 <SettingsGroup
                   title="Android Auto"
@@ -234,13 +241,6 @@ export function SettingsPage() {
             </>
           )}
           <SettingsGroup
-            title="Feature Requests"
-            description="Tell the maker of Krill what you would like it to do."
-            sections={['Suggest a Feature']}
-          >
-            <RequestSection />
-          </SettingsGroup>
-          <SettingsGroup
             title="Version History"
             description="What is new in Krill, what changed and what was fixed."
             sections={['Changes']}
@@ -248,7 +248,15 @@ export function SettingsPage() {
             <VersionsSection />
           </SettingsGroup>
         </div>
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mt-6 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3">
+          <SettingsGroup
+            title="Feature Requests"
+            description="Tell the maker of Krill what you would like it to do."
+            sections={['Suggest a Feature']}
+            button
+          >
+            <RequestSection />
+          </SettingsGroup>
           <Button variant="outline" asChild>
             <a href="https://ko-fi.com/krillfm" target="_blank" rel="noreferrer">
               <Coffee aria-hidden="true" /> Donate on Ko-fi
@@ -266,6 +274,15 @@ export function SettingsPage() {
             className="font-semibold underline"
           >
             Get the source code
+          </a>{' '}
+          ·{' '}
+          <a
+            href="https://krillfm.cc/privacy"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline"
+          >
+            Privacy policy
           </a>
         </p>
       </div>
@@ -1000,22 +1017,6 @@ function OrganiseSection() {
           />
           <span className="font-normal text-muted-foreground">
             MusicBrainz asks every app to say who to contact about its requests. It is sent with each lookup.
-          </span>
-        </label>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={s.bandcamp_enabled ?? true}
-            onChange={(e) => save.mutate({ bandcamp_enabled: e.target.checked })}
-            disabled={save.isPending}
-            className="mt-0.5 size-4 accent-[var(--krill-accent)]"
-          />
-          <span>
-            <span className="font-medium">Tags from Bandcamp links</span>
-            <span className="block text-muted-foreground">
-              Find tags reads a Bandcamp album from its link. Bandcamp refuses automated requests, so it asks
-              you to paste the page from your own browser.
-            </span>
           </span>
         </label>
         <div>

@@ -59,7 +59,7 @@ test('phone layout: bottom navigation, mini player, now playing and its sheets',
   await page.screenshot({ path: 'test-results/screens/mobile-now-playing.png' })
 })
 
-// The owner's phone layout (docs/mobile-audit.md O1-O8): no page scrolls sideways, the top bar
+// The phone layout (docs/DESIGN.md 3): no page scrolls sideways, the top bar
 // holds the menu, a tap on a track plays it, and menus and dialogs open as bottom sheets.
 test('phone pages fit the width; tap plays; menus and dialogs are bottom sheets', async ({
   signedIn: page,
@@ -113,7 +113,7 @@ test('phone pages fit the width; tap plays; menus and dialogs are bottom sheets'
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   // No axe while a menu is open: Radix's modal menu aria-hides the app around the toasts'
-  // live region, which axe reports on every screen size (docs/mobile-audit.md, follow-ups).
+  // live region, which axe reports on every screen size.
   await bottomSheet(menu)
   // A parent opens its actions as a second sheet over the first.
   await menu.getByRole('menuitem', { name: 'Edit tags' }).click()

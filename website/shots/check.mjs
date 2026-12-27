@@ -46,7 +46,11 @@ await Promise.all([[1440, 900], [820, 1100], [390, 844]].map(async ([width, heig
   const axe2 = await new AxeBuilder({ page: g }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
   for (const t of (await g.locator('.tick input').all()).slice(1)) await t.check()
   assert.ok(await g.evaluate(() => document.body.classList.contains('finished')))
-  const bad = [...axe.violations, ...axe2.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + (n.any[0]?.message ?? '')).slice(0, 4).join(' | ')}`)
+  // The privacy policy, which the apps link to
+  await g.goto('http://127.0.0.1:5190/privacy.html'); await g.waitForTimeout(500); await g.screenshot({ path: `${OUT}${width}-privacy.png`, fullPage: true })
+  assert.ok(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll in the policy at ${width}`)
+  const axe3 = await new AxeBuilder({ page: g }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+  const bad = [...axe.violations, ...axe2.violations, ...axe3.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + (n.any[0]?.message ?? '')).slice(0, 4).join(' | ')}`)
   assert.deepEqual(errors.filter((e) => !/503/.test(e)), [], `errors at ${width}`); assert.deepEqual(bad, [], `axe at ${width}`)
   console.log(width, 'ok', total)
 }))

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Krill",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/api/health": {
@@ -3996,62 +3996,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TagSearchRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/albums/{album_id}/bandcamp": {
-      "post": {
-        "tags": ["plans"],
-        "summary": "Bandcamp Lookup",
-        "description": "Read a Bandcamp album page as a job; its result names the plan to review.",
-        "operationId": "bandcamp_lookup",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "album_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Album Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BandcampRequest"
               }
             }
           }
@@ -11005,38 +10949,6 @@
         ],
         "title": "BackupStatus"
       },
-      "BandcampRequest": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Url",
-            "description": "A Bandcamp album page address"
-          },
-          "include_art": {
-            "type": "boolean",
-            "title": "Include Art",
-            "description": "Also suggest the album's cover",
-            "default": true
-          },
-          "page": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 5242880
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page",
-            "description": "The album page's HTML, copied from the user's own browser when Bandcamp refuses Krill's requests; read instead of fetching the page"
-          }
-        },
-        "type": "object",
-        "required": ["url"],
-        "title": "BandcampRequest"
-      },
       "BatchCount": {
         "properties": {
           "tracks": {
@@ -13966,12 +13878,6 @@
             "description": "Email or URL sent in the MusicBrainz User-Agent",
             "default": ""
           },
-          "bandcamp_enabled": {
-            "type": "boolean",
-            "title": "Bandcamp Enabled",
-            "description": "Tag an album from a Bandcamp album link",
-            "default": true
-          },
           "health_required_fields": {
             "items": {
               "type": "string"
@@ -14107,12 +14013,6 @@
             "title": "Musicbrainz Contact",
             "description": "Email or URL sent in the MusicBrainz User-Agent",
             "default": ""
-          },
-          "bandcamp_enabled": {
-            "type": "boolean",
-            "title": "Bandcamp Enabled",
-            "description": "Tag an album from a Bandcamp album link",
-            "default": true
           },
           "health_required_fields": {
             "items": {

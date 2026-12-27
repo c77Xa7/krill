@@ -33,8 +33,8 @@ Throughout, `D:\Krill` is the folder holding Krill's settings, `D:\Music` the mu
      Desktop. It stores the password encrypted in the registry (LSA secret).
    - Lock the session at sign-in: Task Scheduler → Create Task → trigger **At log on** of that
      user → action `rundll32.exe user32.dll,LockWorkStation`.
-   Test it: restart the server, wait five minutes without touching it, and open Krill from the
-   phone (see the owner checkpoint in docs/M13-TASKS.md).
+   Test it: restart the server, wait five minutes without touching it, and open Krill from your
+   phone.
 5. **Music drives.** With the WSL2 engine every Windows drive is available to containers; there
    is no file-sharing list to fill in. Paths are written with forward slashes in `.env`
    (`D:/Music`). Reading Windows drives from Linux containers is slower than native: the first

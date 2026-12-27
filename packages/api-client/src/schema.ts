@@ -1483,26 +1483,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/albums/{album_id}/bandcamp": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Bandcamp Lookup
-     * @description Read a Bandcamp album page as a job; its result names the plan to review.
-     */
-    post: operations["bandcamp_lookup"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/albums/{album_id}/musicbrainz": {
     parameters: {
       query?: never;
@@ -3982,25 +3962,6 @@ export interface components {
       /** Files */
       files: components["schemas"]["BackupFileOut"][];
     };
-    /** BandcampRequest */
-    BandcampRequest: {
-      /**
-       * Url
-       * @description A Bandcamp album page address
-       */
-      url: string;
-      /**
-       * Include Art
-       * @description Also suggest the album's cover
-       * @default true
-       */
-      include_art: boolean;
-      /**
-       * Page
-       * @description The album page's HTML, copied from the user's own browser when Bandcamp refuses Krill's requests; read instead of fetching the page
-       */
-      page?: string | null;
-    };
     /** BatchCount */
     BatchCount: {
       /**
@@ -5188,12 +5149,6 @@ export interface components {
        */
       musicbrainz_contact: string;
       /**
-       * Bandcamp Enabled
-       * @description Tag an album from a Bandcamp album link
-       * @default true
-       */
-      bandcamp_enabled: boolean;
-      /**
        * Health Required Fields
        * @default [
        *       "title",
@@ -5306,12 +5261,6 @@ export interface components {
        * @default
        */
       musicbrainz_contact: string;
-      /**
-       * Bandcamp Enabled
-       * @description Tag an album from a Bandcamp album link
-       * @default true
-       */
-      bandcamp_enabled: boolean;
       /**
        * Health Required Fields
        * @default [
@@ -10532,41 +10481,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["TagSearchRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["JobOut"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  bandcamp_lookup: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        album_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["BandcampRequest"];
       };
     };
     responses: {

@@ -65,13 +65,15 @@ function CopyButton({ field, input }: { field: string; input: () => HTMLInputEle
 
 /** A tag field's text box that suggests values the library already has for that field, starting
  * with what is typed (for several values, the part after the last ";"). Arrows move through the
- * list, Enter picks, Escape closes it. */
+ * list, Enter picks, Escape closes it. With `suggestions` it offers those instead, all of them on a
+ * click in the empty box. */
 export function TagInput({
   field,
   value,
   onValue,
+  suggestions,
   ...props
-}: { field: string; value: string; onValue: (v: string) => void } & Omit<
+}: { field: string; value: string; onValue: (v: string) => void; suggestions?: string[] } & Omit<
   ComponentProps<typeof Input>,
   'value' | 'onChange'
 >) {
@@ -88,11 +90,12 @@ export function TagInput({
   const list = useQuery({
     queryKey: ['tag-suggest', field, q],
     queryFn: () => suggestValues(field, q),
-    enabled: open && q !== '' && !NO_SUGGESTIONS.has(field.toLowerCase()),
+    enabled: open && !suggestions && q !== '' && !NO_SUGGESTIONS.has(field.toLowerCase()),
     staleTime: 60_000,
   })
-  const items = (list.data ?? []).filter((v) => v !== part)
-  const shown = open && q !== '' && items.length > 0
+  const has = (v: string) => v.toLowerCase().includes(part.toLowerCase())
+  const items = (suggestions?.filter(has) ?? list.data ?? []).filter((v) => v !== part)
+  const shown = open && (!!suggestions || q !== '') && items.length > 0
 
   // Escape closes the list, not the dialog around it: the dialog listens on the document, so
   // the key is claimed on the window, which hears it first.
@@ -128,6 +131,10 @@ export function TagInput({
           onValue(e.target.value)
           setOpen(true)
           setActive(-1)
+        }}
+        onClick={(e) => {
+          if (suggestions) setOpen(true)
+          props.onClick?.(e)
         }}
         onBlur={(e) => {
           setOpen(false)

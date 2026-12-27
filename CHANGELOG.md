@@ -6,6 +6,26 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+- Settings has a link to Krill's privacy policy, which is also on krillfm.cc.
+- Coming from the STATIC radio app? Import from STATIC in Settings now also works in the apps without a server.
+
+### Changed
+- Find tags: picking a release now also writes its record label, catalogue number, barcode, original
+  release date, media format and ISRCs, and genres for tracks that have none. It finds a cover more often: an edition without
+  a picture of its own takes the one MusicBrainz shows for the album. Krill says so when there is none.
+- Radio and Mixes: the forms for adding and editing use the same text boxes, lists and headings as the tag editors.
+  Several genres go in one box, parted by ";". The map's buttons have Krill's look, and what you type has one weight
+  in every form.
+- Radio: on the map, each station is its logo in a circle.
+- Settings: Feature Requests is a button above Donate on Ko-fi, the same size.
+- Android: the app no longer links to its own download on your server.
+
+### Removed
+- Tags from Bandcamp links: Bandcamp refuses to be read by other programs. Search Bandcamp stays in every item's menu.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
@@ -114,8 +134,8 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 - Phones: an album by Various Artists (or VA) shows each track's artist.
 - Settings → Genres: Rebuild from library… clears the genres nothing uses and adds every genre on your
   tracks, after showing what it will change.
-- Settings → Appearance: a background grid in the accent, as in STATIC, with square size, line width
-  and opacity under Adjust grid. On wide screens it is behind the main panel's items only. Off unless
+- Settings → Appearance: a background grid in the accent, with square size, line width and
+  opacity under Adjust grid. On wide screens it is behind the main panel's items only. Off unless
   you turn it on.
 - The text cursor is black in light mode and white in dark mode.
 - Grid options: Spacing and Show on each … fold away until opened, Text spacing has XS and a smaller

@@ -93,9 +93,6 @@ class LibrarySettings(BaseModel):
     musicbrainz_contact: str = Field(
         default="", max_length=200, description="Email or URL sent in the MusicBrainz User-Agent"
     )
-    bandcamp_enabled: bool = Field(
-        default=True, description="Tag an album from a Bandcamp album link"
-    )
     health_required_fields: list[str] = Field(
         default=["title", "artist", "album", "tracknumber", "date"], max_length=32
     )

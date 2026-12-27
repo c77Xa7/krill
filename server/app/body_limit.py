@@ -11,7 +11,7 @@ from app.db import get_sessionmaker
 
 ANYONE = 1024 * 1024
 SIGNED_IN = 16 * 1024 * 1024  # a 10 MB picture as base64 is 14 MB
-# These sign in first, then write what arrives to disk piece by piece, with limits of their own.
+# These sign in first, then read what arrives piece by piece, with limits of their own.
 STREAMED = {"/api/imports/musicbee", "/api/radio/import/static"}
 TOO_LARGE = "That is more than Krill accepts in one request."
 

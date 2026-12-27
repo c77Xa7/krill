@@ -8,6 +8,7 @@ import { formatBytes } from '@/features/downloads/api'
 import { absolute } from '@/features/player'
 import { Section } from '@/features/settings/section'
 import { getClient } from '@/lib/connection'
+import { isNative } from '@/lib/platform'
 
 const api = () => getClient()
 
@@ -44,20 +45,23 @@ export function AppsSection() {
       title="Apps and Devices"
       description="Krill for Android plays offline and in Android Auto; Krill for Windows and Linux adds media keys and the system’s media controls. Each phone or PC signed in has its own device token; sign one out here if it is lost."
     >
-      <p className="text-sm">
-        {app.data?.available ? (
-          <>
-            <a href={absolute('/download')} className="font-semibold underline">
-              Get Krill for Android {app.data.version}
-            </a>{' '}
-            <span className="text-muted-foreground">
-              ({formatBytes(app.data.size ?? 0)}), Android 10 or later.
-            </span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">No Android app on this server.</span>
-        )}
-      </p>
+      {/* Not in the Android app itself: Google Play forbids an app updating in any other way than through it. */}
+      {!isNative() && (
+        <p className="text-sm">
+          {app.data?.available ? (
+            <>
+              <a href={absolute('/download')} className="font-semibold underline">
+                Get Krill for Android {app.data.version}
+              </a>{' '}
+              <span className="text-muted-foreground">
+                ({formatBytes(app.data.size ?? 0)}), Android 10 or later.
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">No Android app on this server.</span>
+          )}
+        </p>
+      )}
       <p className="text-sm">
         {windows.data?.available ? (
           <>

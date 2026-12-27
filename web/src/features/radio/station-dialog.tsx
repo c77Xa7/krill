@@ -8,6 +8,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   addStation,
   fetchStationImage,
@@ -91,6 +92,7 @@ export function StationDialog({
           <StationForm
             initial={form}
             id={station?.id}
+            storedLogo={station?.custom_image ? station.id : null}
             onDone={close}
             onBack={editing ? undefined : () => setDraft(null)}
           />
@@ -226,11 +228,14 @@ export function StationArt({
 function StationForm({
   initial,
   id,
+  storedLogo,
   onDone,
   onBack,
 }: {
   initial: StationIn
   id?: number
+  /** The station's ID when Krill stores its logo. */
+  storedLogo: number | null
   onDone: () => void
   onBack?: () => void
 }) {
@@ -288,8 +293,8 @@ function StationForm({
           <Input {...text('language')} />
         </FormRow>
       </div>
-      <fieldset className="flex flex-col gap-2 rounded-lg border-2 border-outline/40 p-3">
-        <legend className="px-1 text-[13px] font-semibold">Location</legend>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-[13px] font-medium">Location</legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow label="Latitude">
             <Input type="number" step="any" min={-90} max={90} placeholder="51.5074" {...coord('latitude')} />
@@ -310,7 +315,22 @@ function StationForm({
           className="h-56"
           points={
             s.latitude != null && s.longitude != null
-              ? [{ id: 0, name: s.name || 'This station', lat: s.latitude, lng: s.longitude, current: true }]
+              ? [
+                  {
+                    id: 0,
+                    name: s.name || 'This station',
+                    lat: s.latitude,
+                    lng: s.longitude,
+                    logo: (
+                      <StationArt
+                        url={initial.image_url}
+                        storedFor={storedLogo}
+                        className="size-full rounded-full border-0 text-[10px]"
+                      />
+                    ),
+                    current: true,
+                  },
+                ]
               : []
           }
           onPick={(latitude, longitude) => set({ latitude, longitude })}
@@ -324,8 +344,8 @@ function StationForm({
         <TermInput kind="mood" label="Mood" value={s.mood} onChange={(mood) => set({ mood })} />
         <TermInput kind="style" label="Style" value={s.style} onChange={(style) => set({ style })} />
       </div>
-      <fieldset className="flex flex-col gap-2 rounded-lg border-2 border-outline/40 p-3">
-        <legend className="px-1 text-[13px] font-semibold">Broadcast Hours</legend>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-[13px] font-medium">Broadcast Hours</legend>
         <label className="flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
@@ -362,11 +382,7 @@ function StationForm({
         </p>
       </fieldset>
       <FormRow label="Description">
-        <textarea
-          rows={2}
-          className="rounded-md border-2 border-outline bg-surface-raised px-3 py-2 text-[14px] font-normal"
-          {...text('description')}
-        />
+        <Textarea rows={2} {...text('description')} />
       </FormRow>
       <label className="flex items-center gap-2 text-[13px]">
         <input

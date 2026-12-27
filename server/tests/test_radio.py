@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.library.audio_hash import audio_hash
 from app.library.models import Track
 from app.library.reader import read_file
-from app.radio import net, vocab
+from app.radio import images, net, vocab
 from app.radio.icy import IcyStripper
 from app.radio.models import RadioStation
 from app.radio.router import is_online, tiers
@@ -484,6 +484,14 @@ async def test_a_stations_icon_is_served_as_png(
     # Kept: the site is asked once.
     del upstream["https://img.example/icon"]
     assert (await authed.get(url)).status_code == 200
+
+    # An image stored for the station itself comes first, and goes when the station does.
+    own = images._dir() / f"{url.split('/')[-2]}.png"  # pyright: ignore[reportPrivateUsage]
+    own.parent.mkdir(parents=True, exist_ok=True)
+    own.write_bytes(b"own")
+    assert (await authed.get(url)).content == b"own"
+    assert (await authed.delete(url.removesuffix("/image"))).status_code == 204
+    assert not own.exists()
 
     upstream["https://img.example/page"] = httpx.Response(200, content=b"<svg/>")
     assert (await authed.get(await station("page"))).status_code == 404

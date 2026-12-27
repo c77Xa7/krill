@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { Section } from '@/features/settings/section'
 import { desktopSystem, isDesktop, isNative } from '@/lib/platform'
 import { toast } from '@/lib/toast'
@@ -55,7 +56,7 @@ export function RequestSection() {
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-[13px] font-medium">
           Your request
-          <textarea
+          <Textarea
             rows={6}
             required
             minLength={MIN}
@@ -63,7 +64,6 @@ export function RequestSection() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             aria-describedby="request-privacy"
-            className="rounded-md border-2 border-outline bg-surface-raised px-3 py-2 text-[14px] font-normal"
           />
         </label>
         <p id="request-privacy" className="max-w-[65ch] text-[13px] text-muted-foreground">

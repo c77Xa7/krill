@@ -18,7 +18,7 @@ function Input({
       type={type}
       data-slot="input"
       className={cn(
-        'w-full min-w-0 rounded-lg border-2 border-outline bg-surface-raised text-foreground transition-colors outline-none placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:outline-destructive',
+        'w-full min-w-0 rounded-lg border-2 border-outline bg-surface-raised font-normal text-foreground transition-colors outline-none placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:outline-destructive',
         SIZES[size],
         className,
       )}

@@ -13,7 +13,6 @@ async def ping(ctx: JobContext) -> dict[str, Any]:
 def _registry() -> dict[str, Handler]:
     # Imported here so library modules can import the job system without a cycle.
     from app.backup import backup_job
-    from app.library.bandcamp import lookup_job as bandcamp_lookup
     from app.library.edits import undo_job, write_tags_job
     from app.library.find_covers import find_covers_job
     from app.library.health_mb import lookup_job as health_lookup
@@ -43,7 +42,6 @@ def _registry() -> dict[str, Handler]:
         "cleanup_folders": cleanup_folders_job,
         "auto_organise": auto_organise_job,
         "musicbrainz_lookup": musicbrainz_lookup,
-        "bandcamp_lookup": bandcamp_lookup,
         "health_lookup": health_lookup,
         "find_covers": find_covers_job,
         "tag_search": tag_search,

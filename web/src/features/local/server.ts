@@ -5,6 +5,7 @@ import { isNative, KrillPlayer } from '@/lib/platform'
 
 import { outside } from './outside'
 import { findReleases, releaseWindow, type LocalRelease } from './releases'
+import { added, mixFields, readBackup, stationFields } from './static-backup'
 
 /**
  * Krill without a server (PROJECT.md decision 210): radio, mixes and new releases, kept on this
@@ -167,6 +168,79 @@ function terms(kind: Schemas['TermOut']['kind']): Schemas['TermOut'][] {
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** Adds what a STATIC backup holds, or updates what is here already: stations match by stream or Radio
+ * Browser ID, mixes by address. All of it is saved at once, or nothing. */
+async function importStatic(zip: Uint8Array<ArrayBuffer>): Promise<Schemas['StaticImportOut']> {
+  const backup = await readBackup(zip).catch((e: Error) => {
+    throw new Refused(422, e.message)
+  })
+  const kinds = ['genre', 'mood', 'style'] as const
+  const known = () => kinds.reduce((n, kind) => n + terms(kind).length, 0)
+  const before = known()
+  const skipped: string[] = []
+  const merge = <T extends { id: number; created_at: string }>(
+    rows: Record<string, unknown>[],
+    have: T[],
+    read: (row: Record<string, unknown>) => { name: string; find: (x: T) => boolean; make: (old?: T) => T },
+  ) => {
+    const out = [...have]
+    const n = { added: 0, updated: 0, skipped: 0 }
+    for (const row of rows) {
+      const { name, find, make } = read(row)
+      const at = out.findIndex(find)
+      try {
+        const next = make(out[at])
+        const when = added(row)
+        if (when) next.created_at = when
+        if (at < 0) out.push({ ...next, id: nextId(out) })
+        else out[at] = next
+        n[at < 0 ? 'added' : 'updated']++
+      } catch (e) {
+        n.skipped++
+        skipped.push(`${name || 'An entry'}: ${(e as Error).message}`)
+      }
+    }
+    return { out, n }
+  }
+  const s = merge<Station>(backup.stations, stationStore.get(), (row) => {
+    const f = stationFields(row)
+    const uuid = f.radio_browser_uuid
+    return {
+      name: f.name,
+      find: (x) => x.stream_url === f.stream_url || (!!uuid && x.radio_browser_uuid === uuid),
+      make: (old) => stationFrom({ ...old, ...f }, old),
+    }
+  })
+  const m = merge<Mix>(backup.mixes, mixStore.get(), (row) => {
+    const f = mixFields(row)
+    return { name: f.title, find: (x) => x.url === f.url, make: (old) => mixFrom({ ...old, ...f }, old) }
+  })
+  const was = stationStore.get()
+  keep(stationStore, s.out)
+  try {
+    keep(mixStore, m.out)
+  } catch (e) {
+    stationStore.set(was)
+    throw e
+  }
+  tellCar()
+  return {
+    stations_added: s.n.added,
+    stations_updated: s.n.updated,
+    stations_skipped: s.n.skipped,
+    mixes_added: m.n.added,
+    mixes_updated: m.n.updated,
+    mixes_skipped: m.n.skipped,
+    terms_added: Math.max(0, known() - before),
+    images_stored: 0,
+    // Only a picture's web address is kept here, so one that was a file on the phone is not.
+    images_not_kept: backup.stations.filter(
+      (r) => backup.pictures.has(String(r.id)) && !stationFields(r).image_url,
+    ).length,
+    skipped: skipped.slice(0, 50),
+  }
+}
+
 // --- looking things up ----------------------------------------------------------------------
 
 type RadioBrowserRow = Record<string, string | number | null | undefined>
@@ -324,7 +398,13 @@ async function refreshReleases(): Promise<Schemas['JobOut']> {
 
 // --- the requests ---------------------------------------------------------------------------
 
-type Handler = (r: { id: number; key: string; query: URLSearchParams; body: () => Promise<never> }) => unknown
+type Handler = (r: {
+  id: number
+  key: string
+  query: URLSearchParams
+  body: () => Promise<never>
+  bytes: () => Promise<Uint8Array<ArrayBuffer>>
+}) => unknown
 
 function change<T extends { id: number }>(
   store: { get: () => T[]; set: (v: T[]) => void },
@@ -374,6 +454,7 @@ const ROUTES: Record<string, Handler> = {
   },
   'GET /api/radio/stations/:id/now-playing': () => ({ title: null }),
   'GET /api/radio/search': ({ query }) => searchRadioBrowser(query),
+  'POST /api/radio/import/static': async ({ bytes }) => importStatic(await bytes()),
   'GET /api/mixes': mixes,
   'POST /api/mixes': async ({ body }) => add(mixStore, mixFrom(await body())),
   'POST /api/mixes/lookup': async ({ body }) => lookupMix(await body()),
@@ -412,7 +493,8 @@ export async function answer(request: Request): Promise<Response> {
   try {
     if (!handler) throw new Refused(404, 'This needs a Krill server.')
     const body = () => request.json() as Promise<never>
-    const data = await handler({ id, key: last, query, body })
+    const bytes = async () => new Uint8Array(await request.arrayBuffer())
+    const data = await handler({ id, key: last, query, body, bytes })
     return data === undefined ? new Response(null, { status: 204 }) : Response.json(data)
   } catch (e) {
     const status = e instanceof Refused ? e.status : 500

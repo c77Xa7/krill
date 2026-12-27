@@ -153,6 +153,13 @@ export function RadioPage() {
                         name: s.name,
                         lat: s.latitude,
                         lng: s.longitude,
+                        logo: (
+                          <StationArt
+                            url={s.image_url}
+                            storedFor={s.custom_image ? s.id : null}
+                            className="size-full rounded-full border-0 text-[10px]"
+                          />
+                        ),
                         current: now.station?.id === s.id,
                       },
                     ]
@@ -164,7 +171,7 @@ export function RadioPage() {
               }}
             />
             <p className="text-[12px] text-muted-foreground">
-              Click a dot to play or stop its station.{' '}
+              Click a logo to play or stop its station.{' '}
               {(() => {
                 const missing = shown.filter((s) => s.latitude == null || s.longitude == null).length
                 return missing

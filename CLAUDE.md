@@ -3,13 +3,13 @@
 Guidance for Claude Code working in this repository.
 
 ## What this is
-**Krill**: a self-hosted music library manager and player. Repo `c77Xa7/krill`, to be public: nothing personal about the owner goes into files or commits. The full specification is in `PROJECT.md`. Read it before starting a milestone. The current milestone's tasks are in `docs/M<n>-TASKS.md`; visual design is in `docs/DESIGN.md`. Work through tasks in order and stop at each owner checkpoint.
+**Krill**: a self-hosted music library manager and player. Repo `c77Xa7/krill`, public: nothing personal about the owner goes into files or commits. The full specification is in `PROJECT.md`. Read it before starting larger work; visual design is in `docs/DESIGN.md`.
 
 ## Non-negotiable rules
 1. **Never point the app, tests or scripts at a real music library.** Use the generated test library from `scripts/make_test_library.py` only.
 2. **Files are the source of truth for tags.** Never store a tag change only in the database. Ratings and play statistics follow the user's per-field storage mode (file, database, or both; see PROJECT.md 6.3) and must go through the personal-metadata service, never written ad hoc. All file writes go through the single tag-writer module in `server/app/library/writer.py` and its safe write path (temp file in the same directory, verify, atomic rename, change log entry).
 3. **Clients never send file paths.** API endpoints accept IDs only. Any path built on the server must be checked to be inside a configured library root.
-4. **Every file-changing operation is logged and undoable.** From M4 on, bulk changes (batch edits, organiser, MusicBrainz, Bandcamp, MusicBee import, AI proposals) are built as **change plans** that the user reviews and approves before a job applies them. The exceptions are auto-organise and auto-convert of new files (PROJECT.md decisions 106 and 125), which the owner turns on in Settings: their plans are approved by that setting, and are still logged and undoable. Tag edits the user sets up or picks in Krill's own dialogs (batch edit, edit album, renumber, title clean-ups, find and replace, Tidy values, cover art, a picked MusicBrainz or Bandcamp release) are approved by pressing Apply in that dialog (decision 129), and Delete… by its Delete button (decision 139): still a stored plan, logged and undoable. The one owner-chosen exception to undo: with "Bypass Krill's trash" on, or after Empty Trash, deleted files cannot be brought back (decision 139). Convert library is approved by its Convert button once the dialog shows the counts (decision 125). AI proposals are never approved this way. Only one file-changing job runs at a time (decision 132).
+4. **Every file-changing operation is logged and undoable.** From M4 on, bulk changes (batch edits, organiser, MusicBrainz, MusicBee import, AI proposals) are built as **change plans** that the user reviews and approves before a job applies them. The exceptions are auto-organise and auto-convert of new files (PROJECT.md decisions 106 and 125), which the owner turns on in Settings: their plans are approved by that setting, and are still logged and undoable. Tag edits the user sets up or picks in Krill's own dialogs (batch edit, edit album, renumber, title clean-ups, find and replace, Tidy values, cover art, a picked MusicBrainz release) are approved by pressing Apply in that dialog (decision 129), and Delete… by its Delete button (decision 139): still a stored plan, logged and undoable. The one owner-chosen exception to undo: with "Bypass Krill's trash" on, or after Empty Trash, deleted files cannot be brought back (decision 139). Convert library is approved by its Convert button once the dialog shows the counts (decision 125). AI proposals are never approved this way. Only one file-changing job runs at a time (decision 132).
 5. **Schema changes go through Alembic migrations.** Never edit the database by hand or with ad-hoc SQL in app code.
 6. **No secrets in the repo.** Use `.env` (git-ignored) and keep `.env.example` up to date.
 7. **Several profiles share one library** (decisions 191 and 192): keep `user_id` foreign keys on user-owned tables (see PROJECT.md 5.4), and never return one profile's data to another. A profile may read, edit, or edit and delete music files; the server's settings are the owner's alone. A new endpoint that changes something is the owner's until it is added to the right list in `server/app/auth/access.py`, and one whose body can delete files calls `access.need`.
@@ -29,7 +29,7 @@ web/                 React app
 packages/api-client/ Generated TypeScript client (do not edit by hand)
 apps/android/        Not in this repo (git-ignored): the Android app's own private repository, never pushed to GitHub (decision 201)
 apps/windows/        Tauri project for Windows and Linux (Rust in src-tauri/)
-docs/                Specs, task lists, user docs
+docs/                Design and user docs
 scripts/             Dev tooling
 website/             krillfm.cc: public/ is the whole static site, functions/ its one counter, shots/ makes and checks its pictures
 ```
@@ -107,8 +107,8 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   #
 # Linux packages (.deb, AppImage) of the same app, in a container; commands and checks in docs/linux.md
 docker build -t krill-linux-build - < apps/windows/linux.Dockerfile
 
-# An installer handed over: add 1 to apps/windows/build-number.txt, commit, and build version
-# 0.1.<number> (--config, see docs/windows.md "Updates"). Releases: scripts/release.py.
+# Every finished update is a release (docs/releasing.md): its tag builds the Windows and Linux apps on GitHub,
+# where the website's download buttons find them.
 
 # Releases (docs/releasing.md): one version everywhere, CHANGELOG.md, tag v<version>
 python scripts/release.py bump <X.Y.Z>             # all version sources + date the changelog section
@@ -150,10 +150,9 @@ Update this section when commands change.
 
 ### Git
 - Small, focused commits with descriptive messages.
-- One milestone task per branch where practical.
+- One task per branch where practical.
 
 ## Definition of done (per task)
-- Acceptance criteria in the task list are met.
 - Tests added and passing; lint and type checks pass.
 - Migrations included if the schema changed.
 - API client regenerated if the API changed.

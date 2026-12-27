@@ -13,7 +13,7 @@ from app.models import Job
 TRANSCODE = "transcode"
 # Lookups a person waits for in a dialog. They only read other services and draft plans, so a lane
 # of their own keeps them from waiting behind a scan.
-LOOKUP_JOBS = frozenset({"tag_search", "musicbrainz_lookup", "bandcamp_lookup"})
+LOOKUP_JOBS = frozenset({"tag_search", "musicbrainz_lookup"})
 # Lookups over the whole library, a request a second: hours, so they have a lane to themselves.
 SLOW_JOBS = frozenset({"health_lookup", "find_covers"})
 # Jobs that change files. Only one runs at a time, on any worker (one tagging process at once);

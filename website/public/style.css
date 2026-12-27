@@ -299,6 +299,10 @@ progress { appearance: none; display: block; width: 100%; height: 1.5rem; margin
 .term { background: var(--ink); color: #fff; font: 500 1rem/1.45 ui-monospace, Consolas, monospace } .term p { margin-bottom: .55rem; overflow-wrap: anywhere } .term .g { color: var(--lime) } .term .c { color: #7fd4ff } .term .code { display: inline-block; margin: .4rem 0 0; padding: .35rem .7rem; background: var(--lime); color: var(--ink); font-weight: 700; font-size: 1.1875rem }
 .done { background: var(--ink); color: #fff; padding: var(--pad) 0 } .done .frame { box-shadow: 12px 12px 0 var(--lime); overflow: hidden; border-color: #fff }
 .done .power img { animation: none; transition: filter .6s steps(4, end) } .ticking:not(.finished) .done .power img { filter: grayscale(1) brightness(.35) }
+/* The privacy policy: plain reading */
+.text { background: var(--paper); padding: clamp(1rem, 3vw, 2.5rem) 0 var(--pad) }
+.text h2 { margin-top: 3.5rem; font-size: clamp(1.8rem, 3.4vw, 2.6rem) } .text p, .text ul { margin-top: 1.1rem; max-width: 62ch }
+.text ul { padding-left: 1.3em; list-style: disc } .text li { margin-top: .5rem } .policy .intro .lead + p { font-size: 1.125rem }
 .after { margin-top: 2.5rem } .after div { padding: 1.15rem 0; border-top: 3px solid #fff } .after dt { font-size: 1.6rem; letter-spacing: -.02em; line-height: 1.2 } .after dd { margin-top: .4rem; line-height: 1.5 }
 .help { background: var(--yellow); padding: var(--pad) 0 }
 .qa { margin-top: 3rem; border: var(--line); border-radius: 16px; background: #fff; overflow: hidden } .qa details + details { border-top: var(--line) }

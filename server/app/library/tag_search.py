@@ -8,11 +8,14 @@ MusicBrainz is off, unconfigured or failing, "errors" has a message instead.
 
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app import settings_service
 from app.db import get_sessionmaker
-from app.jobs.context import JobContext
+from app.jobs.context import JobContext, JobFailed
 from app.library import musicbrainz
-from app.library.bandcamp import album_tracks
+from app.library.models import Album, Track
 
 
 async def _musicbrainz(contact: str, artist: str, album: str) -> list[dict[str, Any]]:
@@ -22,6 +25,24 @@ async def _musicbrainz(contact: str, artist: str, album: str) -> list[dict[str, 
             for r in await client.search_candidates(artist, album)
             if r.get("id")
         ]
+
+
+async def album_tracks(db: AsyncSession, album_id: int) -> tuple[Album, list[Track]]:
+    album = await db.get(Album, album_id)
+    if album is None:
+        raise JobFailed("The album no longer exists.")
+    tracks = list(
+        (
+            await db.execute(
+                select(Track)
+                .where(Track.album_id == album_id, Track.status == "present")
+                .order_by(Track.disc_no.nulls_last(), Track.track_no.nulls_last(), Track.id)
+            )
+        ).scalars()
+    )
+    if not tracks:
+        raise JobFailed("The album has no tracks.")
+    return album, tracks
 
 
 def rank(candidates: list[dict[str, Any]], tracks: int) -> list[dict[str, Any]]:

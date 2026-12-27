@@ -1,4 +1,5 @@
-"""Import a backup zip from the STATIC radio app (docs/radio-and-mixes.md).
+"""Import a backup zip from the STATIC radio app, which Krill replaces (decision 215). Without a
+server the app reads the backup itself: web/src/features/local/static-backup.ts, same rules.
 
 The zip holds `stations.json` (and `mixes.json`, the same object) plus `images/<id>.jpg`. Its
 contents are untrusted: nothing is extracted to disk, entry names and sizes are checked, and every
@@ -15,6 +16,7 @@ import io
 import json
 import re
 import zipfile
+import zlib
 from datetime import UTC, date, datetime
 from functools import cache
 from importlib import resources
@@ -45,6 +47,13 @@ MAX_UPLOAD = 200 * 1024 * 1024
 MAX_JSON = 20 * 1024 * 1024
 MAX_ITEMS = 20_000
 MAX_LISTED = 50
+# Where the tz database lists an outlying zone first.
+MAIN_ZONES = {
+    "AU": "Australia/Sydney",
+    "BR": "America/Sao_Paulo",
+    "CA": "America/Toronto",
+    "RU": "Europe/Moscow",
+}
 
 
 class BadBackup(ValueError):
@@ -104,15 +113,15 @@ def _added(v: object) -> datetime | None:
 @cache
 def _zones() -> dict[str, str]:
     """Country code -> its first time zone in the tz database's zone.tab."""
-    # shortcut: one zone per country (the first listed); a station in a multi-zone country may
-    # need its zone fixed in the station dialog.
+    # shortcut: one zone per country (the first listed, or the one most people live in); a station
+    # elsewhere in such a country may need its zone fixed in the station dialog.
     text = resources.files("tzdata").joinpath("zoneinfo", "zone.tab").read_text("utf-8")
     out: dict[str, str] = {}
     for line in text.splitlines():
         if line and not line.startswith("#"):
             cc, _, tz, *_ = line.split("\t")
             out.setdefault(cc.upper(), tz)
-    return out
+    return out | MAIN_ZONES
 
 
 def _validate[M: BaseModel](model: type[M], data: dict[str, Any]) -> M:
@@ -186,6 +195,16 @@ def _mix_fields(d: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# What zipfile raises for an entry that is cut short, changed, encrypted or packed some other way.
+DAMAGED = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+
+
+def _read(zf: zipfile.ZipFile, name: str, limit: int) -> bytes:
+    """At most `limit` bytes of an entry, whatever its header claims."""
+    with zf.open(name) as f:
+        return f.read(limit)
+
+
 def read_backup(zf: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, str]]:
     """The backup's object, and STATIC station id -> its image's entry in the zip."""
     names = zf.namelist()
@@ -196,8 +215,10 @@ def read_backup(zf: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, str]]:
     entry = next((n for n in ("stations.json", "mixes.json") if n in names), None)
     if entry is None:
         raise BadBackup("This is not a STATIC backup: it has no stations.json.")
-    with zf.open(entry) as f:
-        raw = f.read(MAX_JSON + 1)
+    try:
+        raw = _read(zf, entry, MAX_JSON + 1)
+    except DAMAGED:
+        raise BadBackup("This backup is damaged: Krill cannot read it.") from None
     if len(raw) > MAX_JSON:
         raise BadBackup(f"{entry} is too large.")
     try:
@@ -294,14 +315,15 @@ async def _import(db: AsyncSession, user_id: int, zf: zipfile.ZipFile) -> Static
             s.created_at = added
         await _save_station(db, user_id, s, body)
         if pic := pics.get(_s(d.get("id")) or ""):
-            with zf.open(pic) as f:
-                data = f.read(MAX_IMAGE_BYTES + 1)  # bounded, whatever the header claims
             try:
-                images.save(s.id, data)
+                images.save(s.id, _read(zf, pic, MAX_IMAGE_BYTES + 1))
                 out.images_stored += 1
             except PlanError as err:
                 out.images_not_kept += 1
                 skip(f"{label} (image only)", str(err))
+            except DAMAGED:
+                out.images_not_kept += 1
+                skip(f"{label} (image only)", "That file is damaged.")
         by_url[s.stream_url] = s
         if s.radio_browser_uuid:
             by_uuid[s.radio_browser_uuid] = s

@@ -8,7 +8,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input'
 import { waitForJob } from '@/features/library/api'
 import {
-  lookupBandcamp,
   lookupMusicBrainz,
   rejectPlan,
   searchTags,
@@ -18,16 +17,11 @@ import {
 import { applyInBackground } from '@/features/plans/apply-toast'
 import { cn } from '@/lib/utils'
 
-const SOURCE = { musicbrainz: 'MusicBrainz', bandcamp: 'Bandcamp' } as const
-const ALBUM_LINK = /^https:\/\/[a-z0-9-]+\.bandcamp\.com\/album\/\S+$/i
-
-/** A release to read: a search result, a pasted Bandcamp link, or that link's page as copied from
- * the user's own browser (when Bandcamp refuses Krill's requests). */
-type Lookup = Pick<TagCandidate, 'source' | 'id' | 'url'> & { page?: string }
+const SOURCE = { musicbrainz: 'MusicBrainz' } as const
 
 /** Find tags for an album (like MusicBee's Auto-Tag by Album): search MusicBrainz and pick a
- * release, or give a Bandcamp link. Picking it is the user's choice of values, so its plan applies straight
- * away with the toast (decision 129); it is still stored, logged and undoable. */
+ * release. Picking it is the user's choice of values, so its plan applies straight away with the
+ * toast (decision 129); it is still stored, logged and undoable. */
 export function FindTagsDialog({
   albumId,
   artist,
@@ -45,10 +39,6 @@ export function FindTagsDialog({
 }) {
   const [q, setQ] = useState({ artist, album: title })
   const [art, setArt] = useState(true)
-  const [link, setLink] = useState('')
-  // A Bandcamp album Krill was refused, and the page the user pastes for it.
-  const [blocked, setBlocked] = useState<string | null>(null)
-  const [page, setPage] = useState('')
   const qc = useQueryClient()
   const search = useMutation({
     mutationFn: async (query: { artist: string; album: string }) => {
@@ -64,15 +54,16 @@ export function FindTagsDialog({
     if (open) return () => void count.current++
   }, [open])
   const use = useMutation({
-    mutationFn: async (c: Lookup) => {
+    mutationFn: async (c: TagCandidate) => {
       const before = closed.current
-      const job =
-        c.source === 'musicbrainz'
-          ? await lookupMusicBrainz(albumId, art, c.id)
-          : await lookupBandcamp(albumId, c.url, art, c.page)
+      const job = await lookupMusicBrainz(albumId, art, c.id)
       const done = await waitForJob(job.id, 600)
-      const r = (done.result ?? {}) as { plan_id?: number | null; unmatched_track_ids?: number[] }
-      if (closed.current === before) return r
+      const r = (done.result ?? {}) as {
+        plan_id?: number | null
+        unmatched_track_ids?: number[]
+        cover_found?: boolean
+      }
+      if (closed.current === before) return { ...r, noCover: art && !r.cover_found }
       if (r.plan_id) void rejectPlan(r.plan_id).catch(() => undefined)
       return null
     },
@@ -81,6 +72,7 @@ export function FindTagsDialog({
       const missed = r.unmatched_track_ids?.length ?? 0
       if (r.plan_id) {
         onOpenChange(false)
+        if (r.noCover) toast.info('No cover was found for this release, so only its tags are written.')
         void applyInBackground(qc, r.plan_id, `Tagging “${title}”`)
       } else if (missed >= trackCount)
         toast.warning('No track matched this release, so there is nothing to suggest.')
@@ -90,17 +82,8 @@ export function FindTagsDialog({
         )
       else toast.success('The album already has these tags.')
     },
-    onError: (e, c) => {
-      if (c.source === 'bandcamp' && !c.page && e.message.includes('browser check')) setBlocked(c.url)
-      else toast.error(e.message)
-    },
+    onError: (e) => toast.error(e.message),
   })
-  const submitLink = (e: FormEvent) => {
-    e.preventDefault()
-    const url = link.trim()
-    if (ALBUM_LINK.test(url)) use.mutate({ source: 'bandcamp', id: url, url })
-    else toast.error('Paste the address of a Bandcamp album page (https://….bandcamp.com/album/…).')
-  }
   const { mutate } = search
   // Search as soon as the dialog opens, with the album's own tags.
   useEffect(() => {
@@ -144,48 +127,6 @@ export function FindTagsDialog({
           />
           Also suggest the release’s cover
         </label>
-        <form onSubmit={submitLink} className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-60 flex-1 flex-col gap-1 text-[13px] font-medium">
-            Or tag from a Bandcamp link
-            <Input
-              type="url"
-              value={link}
-              placeholder="https://artist.bandcamp.com/album/…"
-              onChange={(e) => setLink(e.target.value)}
-            />
-          </label>
-          <Button type="submit" variant="outline" disabled={use.isPending || !link.trim()}>
-            {use.isPending && use.variables.id === link.trim() ? 'Reading…' : 'Use link'}
-          </Button>
-        </form>
-        {blocked && (
-          <section
-            aria-label="Paste the Bandcamp page"
-            className="flex flex-col gap-2 rounded-lg border-2 border-outline bg-surface-raised p-3 text-[13px]"
-          >
-            <p>
-              Bandcamp is refusing Krill’s requests, so read the page in your own browser instead:{' '}
-              <a href={blocked} target="_blank" rel="noreferrer noopener" className="underline">
-                open the album
-              </a>
-              , view its source (Ctrl+U), select all (Ctrl+A), copy, and paste it here.
-            </p>
-            <textarea
-              rows={4}
-              aria-label="Album page source"
-              value={page}
-              onChange={(e) => setPage(e.target.value)}
-              className="rounded-md border-2 border-outline bg-surface px-3 py-2 font-mono text-[12px]"
-            />
-            <Button
-              className="self-end"
-              disabled={use.isPending || !page.trim()}
-              onClick={() => use.mutate({ source: 'bandcamp', id: blocked, url: blocked, page })}
-            >
-              {use.isPending ? 'Reading…' : 'Read page'}
-            </Button>
-          </section>
-        )}
         {r &&
           Object.entries(r.errors).map(([k, msg]) => (
             <p key={k} className="text-[13px] text-muted-foreground">

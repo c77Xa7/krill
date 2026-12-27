@@ -1,11 +1,20 @@
 import 'leaflet/dist/leaflet.css'
 
 import L from 'leaflet'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { cn } from '@/lib/utils'
 
-export type MapPoint = { id: number; name: string; lat: number; lng: number; current?: boolean }
+export type MapPoint = {
+  id: number
+  name: string
+  lat: number
+  lng: number
+  /** The station's logo, filling the pin. */
+  logo: ReactNode
+  current?: boolean
+}
 
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -17,7 +26,7 @@ export const TILE_OPTIONS: L.TileLayerOptions = {
   referrerPolicy: 'strict-origin',
 }
 
-/** A world map (Leaflet, OpenStreetMap tiles) with a dot per station. `onSelect` fires on a dot;
+/** A world map (Leaflet, OpenStreetMap tiles) with each station's logo in a circle. `onSelect` fires on one;
  * `onPick` fires on any other click, with its coordinates (the station form uses it). */
 export function StationMap({
   points,
@@ -34,7 +43,9 @@ export function StationMap({
 }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
-  const layer = useRef<L.LayerGroup | null>(null)
+  const pins = useRef(new Map<number, L.Marker>())
+  // What React draws each pin's logo into.
+  const [slots, setSlots] = useState<ReadonlyMap<number, HTMLElement>>(new Map())
   const fitted = useRef(false)
   const handlers = useRef({ onSelect, onPick })
   useEffect(() => {
@@ -49,39 +60,52 @@ export function StationMap({
       const { lat, lng } = e.latlng.wrap()
       handlers.current.onPick?.(Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5)
     })
-    layer.current = L.layerGroup().addTo(m)
     map.current = m
     // The map can mount inside a dialog that is still animating: measure again once it settles.
     const resize = new ResizeObserver(() => m.invalidateSize())
     resize.observe(el.current)
+    const markers = pins.current
     return () => {
       resize.disconnect()
       m.remove()
+      markers.clear()
       map.current = null
     }
   }, [])
 
   useEffect(() => {
     const m = map.current
-    const group = layer.current
-    if (!m || !group) return
-    group.clearLayers()
-    const css = getComputedStyle(document.documentElement)
-    const fg = css.getPropertyValue('--fg').trim() || '#111'
-    const accent = css.getPropertyValue('--krill-accent').trim() || '#f50'
+    if (!m) return
+    // Pins stay while their station does, so a logo is not loaded again each time a song changes.
+    const gone = new Set(pins.current.keys())
+    const fresh = new Map<number, HTMLElement>()
     for (const p of points) {
-      L.circleMarker([p.lat, p.lng], {
-        radius: p.current ? 9 : 7,
-        color: fg,
-        weight: 2,
-        fillColor: accent,
-        fillOpacity: p.current ? 1 : 0.85,
-        bubblingMouseEvents: false,
-      })
-        .bindTooltip(p.name)
-        .on('click', () => handlers.current.onSelect?.(p.id))
-        .addTo(group)
+      gone.delete(p.id)
+      let pin = pins.current.get(p.id)
+      if (!pin) {
+        const slot = document.createElement('div')
+        fresh.set(p.id, slot)
+        pin = L.marker([p.lat, p.lng], {
+          icon: L.divIcon({ html: slot, className: 'station-pin', iconSize: [36, 36] }),
+          riseOnHover: true,
+        })
+          .bindTooltip(document.createElement('span'), { offset: [18, 0] })
+          .on('click', () => handlers.current.onSelect?.(p.id))
+          .addTo(m)
+        pins.current.set(p.id, pin)
+      }
+      pin.setLatLng([p.lat, p.lng]).setZIndexOffset(p.current ? 1000 : 0)
+      const name = document.createElement('span')
+      name.textContent = p.name // as text: a station's name is whatever its directory says
+      pin.setTooltipContent(name)
+      pin.getElement()?.setAttribute('aria-label', p.name)
     }
+    for (const id of gone) {
+      pins.current.get(id)?.remove()
+      pins.current.delete(id)
+    }
+    if (gone.size || fresh.size)
+      setSlots((old) => new Map([...old, ...fresh].filter(([id]) => !gone.has(id))))
     if (!fitted.current && points.length) {
       fitted.current = true
       if (points.length === 1) m.setView([points[0].lat, points[0].lng], 5)
@@ -90,11 +114,29 @@ export function StationMap({
   }, [points])
 
   return (
-    <div
-      ref={el}
-      role="region"
-      aria-label={label}
-      className={cn('z-0 rounded-lg border-2 border-outline bg-surface', className)}
-    />
+    <>
+      <div
+        ref={el}
+        role="region"
+        aria-label={label}
+        className={cn('z-0 rounded-lg border-2 border-outline bg-surface', className)}
+      />
+      {points.map((p) => {
+        const slot = slots.get(p.id)
+        if (!slot) return null
+        return createPortal(
+          <span
+            className={cn(
+              'block size-9 overflow-hidden rounded-full border-2 border-outline bg-surface-raised',
+              p.current && 'scale-125 border-4 border-primary',
+            )}
+          >
+            {p.logo}
+          </span>,
+          slot,
+          p.id,
+        )
+      })}
+    </>
   )
 }

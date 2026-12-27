@@ -1328,3 +1328,42 @@ html[data-look='lively'] {
     }
   }
 }
+
+/* Leaflet's own controls on the station map, in Krill's look. */
+.leaflet-container {
+  font: inherit;
+}
+.leaflet-container .leaflet-bar {
+  border: 2px solid var(--color-outline);
+  border-radius: 8px;
+  overflow: hidden;
+  background: none;
+}
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-bar a:hover,
+.leaflet-container .leaflet-control-attribution,
+.leaflet-container .leaflet-tooltip {
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+}
+.leaflet-container .leaflet-bar a {
+  border-color: var(--color-outline);
+}
+.leaflet-container .leaflet-bar a.leaflet-disabled {
+  color: var(--color-muted-foreground);
+}
+.leaflet-container .leaflet-control-attribution {
+  font-size: 12px;
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+.leaflet-container .leaflet-tooltip {
+  border: 2px solid var(--color-outline);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.leaflet-container .leaflet-tooltip::before {
+  display: none;
+}

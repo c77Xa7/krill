@@ -69,8 +69,6 @@ DEFAULTS: dict[str, Any] = {
     # MusicBrainz suggestions (T4.6). The contact goes in the User-Agent MusicBrainz asks for.
     "musicbrainz.enabled": True,
     "musicbrainz.contact": "",
-    # Bandcamp suggestions: read Bandcamp's public search and album pages (no API key).
-    "bandcamp.enabled": True,
     # Library health (T4.7): tags every track should have.
     "health.required_fields": [
         "title",

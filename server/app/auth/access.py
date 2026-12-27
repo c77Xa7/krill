@@ -38,7 +38,7 @@ _READ = re.compile(
 )
 _EDIT = re.compile(
     r"/api/(?:"
-    r"tracks/\d+/tags|albums/\d+/(musicbrainz|bandcamp|tag-search)|pictures/.*"
+    r"tracks/\d+/tags|albums/\d+/(musicbrainz|tag-search)|pictures/.*"
     r"|plans/(batch(/count)?|art|organise|convert)|plans/\d+/.*|organise/preview"
     r"|tidy/(groups|plan)|library/(scan|find-covers|health-fix(/preview)?|health-lookup)"
     r"|change-sets/\d+/undo|jobs/\d+/(undo|cancel)|releases/refresh"

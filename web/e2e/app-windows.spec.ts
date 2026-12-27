@@ -1,3 +1,4 @@
+import { zip } from '../src/test/zip'
 import { axe, expect, PASSWORD, test, USERNAME } from './fixtures'
 
 // M12: the web app as the Windows app sees it. Tauri is faked in the page: its commands are
@@ -179,6 +180,18 @@ test('goes on without a server, then brings its stations along to one', async ({
   await expect(page.getByRole('button', { name: 'Appearance' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'File Management' })).toHaveCount(0)
   expect(await axe(page)).toEqual([])
+  // A STATIC backup is read on the device itself (decision 215).
+  await page.getByRole('button', { name: 'Import from STATIC' }).click()
+  const moved = page.getByRole('dialog', { name: 'Import from STATIC' })
+  const station = { id: 'a', nameSource: 'Moved FM', streamUrl: 'http://stream.example/moved' }
+  await moved.getByLabel('Backup file (.zip)').setInputFiles({
+    name: 'static-backup.zip',
+    mimeType: 'application/zip',
+    buffer: zip({ 'stations.json': JSON.stringify({ stations: [station] }) }),
+  })
+  await moved.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(moved.getByText('1 station: 1 added, 0 updated, 0 skipped')).toBeVisible()
+  expect(await axe(page)).toEqual([])
   // Still so after a restart.
   await page.reload()
   await expect(page.getByRole('link', { name: 'Connect a Server' })).toBeVisible()
@@ -192,7 +205,7 @@ test('goes on without a server, then brings its stations along to one', async ({
   await page.getByRole('textbox', { name: 'Password or PIN' }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   const offer = page.getByRole('dialog', { name: 'Bring Your Stations and Mixes?' })
-  await expect(offer).toContainText('1 station and 0 mixes')
+  await expect(offer).toContainText('2 stations and 0 mixes')
   await offer.getByRole('button', { name: 'Copy them' }).click()
   await expect(offer).toBeHidden()
   const headers = { Authorization: `Bearer ${token}` }
@@ -200,7 +213,7 @@ test('goes on without a server, then brings its stations along to one', async ({
     id: number
     name: string
   }[]
-  const copied = rows.filter((s) => s.name === 'Pocket FM')
-  expect(copied).toHaveLength(1)
-  await request.delete(`/api/radio/stations/${copied[0].id}`, { headers })
+  const copied = rows.filter((s) => ['Pocket FM', 'Moved FM'].includes(s.name))
+  expect(copied).toHaveLength(2)
+  for (const s of copied) await request.delete(`/api/radio/stations/${s.id}`, { headers })
 })

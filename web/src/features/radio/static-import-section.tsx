@@ -7,18 +7,21 @@ import { Button } from '@/components/ui/button'
 import { plural } from '@/features/library/format'
 import { importStatic, type StaticImport } from '@/features/radio/api'
 import { Section } from '@/features/settings/section'
+import { useLocal } from '@/lib/connection'
 
 /** One line per kind of thing imported. */
-export function summary(r: StaticImport): string[] {
+export function summary(r: StaticImport, local = false): string[] {
   const counts = (added: number, updated: number, skipped: number, one: string, many?: string) =>
     `${plural(added + updated + skipped, one, many)}: ${added} added, ${updated} updated, ${skipped} skipped`
   return [
     counts(r.stations_added, r.stations_updated, r.stations_skipped, 'station'),
     counts(r.mixes_added, r.mixes_updated, r.mixes_skipped, 'mix', 'mixes'),
     plural(r.terms_added, 'new genre, mood or style', 'new genres, moods and styles'),
-    `${plural(r.images_stored, 'station image')} stored`,
+    ...(local ? [] : [`${plural(r.images_stored, 'station image')} stored`]),
     ...(r.images_not_kept
-      ? [`${plural(r.images_not_kept, 'station image')} not kept: not a readable JPEG or PNG`]
+      ? [
+          `${plural(r.images_not_kept, 'station image')} not kept: ${local ? 'without a server, Krill shows only pictures from the web' : 'not a readable JPEG or PNG'}`,
+        ]
       : []),
   ]
 }
@@ -26,6 +29,7 @@ export function summary(r: StaticImport): string[] {
 /** Import the stations, mixes and lists from a STATIC radio app backup zip. */
 export function StaticImportSection() {
   const qc = useQueryClient()
+  const local = useLocal()
   const [file, setFile] = useState<File | null>(null)
   const run = useMutation({
     mutationFn: () => importStatic(file as File),
@@ -59,7 +63,7 @@ export function StaticImportSection() {
       {run.data && (
         <div role="status" className="flex flex-col gap-1">
           <ul className="list-disc pl-5">
-            {summary(run.data).map((line) => (
+            {summary(run.data, local).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>

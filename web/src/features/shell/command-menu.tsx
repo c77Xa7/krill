@@ -23,7 +23,7 @@ import { ask } from '@/features/assistant/store'
 import { quickSearch } from '@/features/library/api'
 import { LIBRARY_TABS, LOCAL_TABS } from '@/features/settings/library-tabs'
 import { openAssistant } from '@/features/shell/context-panel'
-import { useLocal } from '@/lib/connection'
+import { isLocal, useLocal } from '@/lib/connection'
 import { desktopSystem, isDesktop } from '@/lib/platform'
 import { isOwner, mayEdit } from '@/lib/profile'
 
@@ -52,7 +52,6 @@ const PAGES: { label: string; to: string; keywords?: string; needs?: () => boole
     keywords: 'ratings play counts playlists',
     needs: isOwner,
   },
-  { label: 'Style Guide', to: '/styleguide', keywords: 'design components' },
 ]
 
 // Each Settings section, with the labels of its controls, so a search for "bitrate" finds Transcoding.
@@ -87,6 +86,11 @@ const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () =>
     keywords: 'musicbee ratings play counts playlists import',
     needs: isOwner,
   },
+  {
+    label: 'Import from STATIC',
+    keywords: 'radio app backup zip stations mixes move over import',
+    needs: () => isLocal() || isOwner(),
+  },
   { label: 'Changing Files', keywords: 'read-only write tags allow file changes', needs: isOwner },
   {
     label: 'Organising and Suggestions',
@@ -115,7 +119,14 @@ const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () =>
 
 // What there is without a server (decision 210).
 const LOCAL_PAGES = [...LOCAL_TABS, '/settings']
-const LOCAL_SETTINGS = ['Appearance', 'Animations', 'Library Tabs', 'Suggest a Feature', 'Changes']
+const LOCAL_SETTINGS = [
+  'Appearance',
+  'Animations',
+  'Library Tabs',
+  'Import from STATIC',
+  'Suggest a Feature',
+  'Changes',
+]
 
 /** The hash that opens a Settings section's dialog (see SettingsGroup). */
 const settingsHash = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-')

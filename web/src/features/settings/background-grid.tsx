@@ -17,7 +17,7 @@ const PATTERNS = {
 } as const
 type Pattern = keyof typeof PATTERNS
 
-/** A pattern drawn in the accent on the app's backgrounds; the squares are STATIC's (SquareGrid.kt). */
+/** A pattern drawn in the accent on the app's backgrounds. */
 export type GridLook = { on: boolean; pattern: Pattern; size: number; width: number; opacity: number }
 export const GRID_DEFAULT: GridLook = { on: false, pattern: 'squares', size: 28, width: 1, opacity: 1 }
 const RANGES = {

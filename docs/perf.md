@@ -20,11 +20,11 @@ Postgres 17 in Docker (dev Compose DB). Scanner run in-process from source
 An incremental rescan of 10,000 unchanged files only lists folders and compares size and
 modified time: no tag is read. That is what the 15-minute scheduled scan does.
 
-### Caveats for the real deployment
+### Caveats for a real server
 - These are best-case numbers. In production the files sit on NTFS and reach the Linux
   containers through SMB or a WSL2 drive mount, where every `stat` and file read is a
   network or 9P round trip. Expect the full scan and especially the hash job to be several
-  times slower, and HDDs to be slower again. The owner checkpoint records real figures.
+  times slower, and HDDs to be slower again.
 - The audio hash reads every byte of every file, so its time grows with library size in
   bytes, not track count. It runs as a low-priority background job after scans and only for
   new or changed files.

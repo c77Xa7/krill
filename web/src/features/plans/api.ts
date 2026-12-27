@@ -121,14 +121,6 @@ export const lookupMusicBrainz = (albumId: number, includeArt: boolean, releaseI
       body: { include_art: includeArt, release_id: releaseId },
     }),
   )
-/** `page`: the album page copied from the user's own browser, when Bandcamp refuses Krill. */
-export const lookupBandcamp = (albumId: number, url: string, includeArt: boolean, page?: string) =>
-  call(
-    api().POST('/api/albums/{album_id}/bandcamp', {
-      params: { path: { album_id: albumId } },
-      body: { url, include_art: includeArt, page: page ?? null },
-    }),
-  )
 export const searchTags = (albumId: number, artist: string | null, album: string | null) =>
   call(
     api().POST('/api/albums/{album_id}/tag-search', {
@@ -139,7 +131,7 @@ export const searchTags = (albumId: number, artist: string | null, album: string
 
 /** A release a tag search found (the `tag_search` job's result). */
 export type TagCandidate = {
-  source: 'musicbrainz' | 'bandcamp' // Bandcamp: only from a link, never in search results
+  source: 'musicbrainz'
   id: string
   url: string
   title: string

@@ -60,7 +60,6 @@ _SETTING_KEYS = {
     "organiser_auto_convert_never_up": "organiser.auto_convert_never_up",
     "musicbrainz_enabled": "musicbrainz.enabled",
     "musicbrainz_contact": "musicbrainz.contact",
-    "bandcamp_enabled": "bandcamp.enabled",
     "health_required_fields": "health.required_fields",
 }
 

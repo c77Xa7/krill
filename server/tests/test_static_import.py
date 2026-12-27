@@ -1,4 +1,4 @@
-"""Import of a STATIC radio app backup zip (docs/radio-and-mixes.md)."""
+"""Import of a STATIC radio app backup zip."""
 
 import io
 import json
@@ -202,6 +202,11 @@ async def test_import_rejects_unsafe_and_non_zip(authed: AsyncClient) -> None:
         z.writestr("other.json", "{}")
     r = await authed.post(url, content=buf.getvalue(), headers=ZIP)
     assert r.status_code == 422
+    # One changed byte in the packed list of stations.
+    whole = bytearray(make_zip(backup()))
+    whole[whole.index(b"streamUrl")] ^= 1
+    r = await authed.post(url, content=bytes(whole), headers=ZIP)
+    assert r.status_code == 422 and "damaged" in r.json()["detail"]
     assert (await authed.get("/api/radio/stations")).json() == []
     authed.headers.pop("Authorization")
     assert (await authed.post(url, content=make_zip(backup()), headers=ZIP)).status_code == 401

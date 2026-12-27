@@ -20,7 +20,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__, settings_service
@@ -38,6 +38,8 @@ TIMEOUT = 20.0
 # when it is loaded, whoever asks, with Retry-After: 1. Each try has the same chance, so waiting
 # longer between tries does not help: ask again at the pace it names, often enough to get through.
 ATTEMPTS = 25
+COVER_TIMEOUT = 40.0  # the Cover Art Archive often takes longer than MusicBrainz to answer
+COVER_TRIES = 2
 RETRY_WAIT = 1.0  # seconds, never below the server's Retry-After
 
 
@@ -121,7 +123,8 @@ class Client:
 
     async def release(self, mbid: str) -> dict[str, Any]:
         return await self.get(
-            f"release/{mbid}", inc="recordings+artist-credits+release-groups+media+labels+genres"
+            f"release/{mbid}",
+            inc="recordings+artist-credits+release-groups+media+labels+genres+isrcs",
         )
 
     async def recording_releases(self, mbid: str) -> list[dict[str, Any]]:
@@ -153,19 +156,30 @@ class Client:
         data = await self.get("recording", query=q, limit=10)
         return list(data.get("recordings") or [])
 
-    async def front_cover(self, release_id: str) -> bytes | None:
-        """The release's front cover (500 px) from the Cover Art Archive, or None."""
-        try:
-            r = await self.http.get(f"{COVER_ART}/release/{release_id}/front-500")
-        except httpx.HTTPError:
-            return None
-        if r.status_code != 200 or len(r.content) > plans.MAX_IMAGE_BYTES:
-            return None
-        try:
-            plans.check_image(r.content)
-        except plans.PlanError:
-            return None
-        return r.content
+    async def front_cover(self, release_id: str, group_id: str | None = None) -> bytes | None:
+        """The release's front cover (500 px) from the Cover Art Archive, or None. Many editions
+        have no picture of their own: with `group_id`, then the one its release group shows."""
+        data = await self._cover(f"release/{release_id}")
+        if data is None and group_id:
+            data = await self._cover(f"release-group/{group_id}")
+        return data
+
+    async def _cover(self, path: str) -> bytes | None:
+        for _ in range(COVER_TRIES):
+            try:
+                r = await self.http.get(f"{COVER_ART}/{path}/front-500", timeout=COVER_TIMEOUT)
+            except httpx.HTTPError:
+                continue
+            if r.status_code >= 500:
+                continue
+            if r.status_code != 200 or len(r.content) > plans.MAX_IMAGE_BYTES:
+                return None
+            try:
+                plans.check_image(r.content)
+            except plans.PlanError:
+                return None
+            return r.content
+        return None
 
 
 def _lucene(s: str) -> str:
@@ -179,17 +193,51 @@ def credit(credits: list[dict[str, Any]]) -> tuple[str, list[str]]:
     return name, ids
 
 
+def group_id(release: dict[str, Any]) -> str | None:
+    return (release.get("release-group") or {}).get("id")
+
+
+def labels(release: dict[str, Any]) -> list[str]:
+    """The release's labels, without MusicBrainz's "[no label]" for a self-released one."""
+    names = [(li.get("label") or {}).get("name") for li in release.get("label-info") or []]
+    return list(dict.fromkeys(n for n in names if n and n != "[no label]"))
+
+
+def genre_names(items: list[dict[str, Any]] | None) -> list[str]:
+    """Genre names, the most voted first."""
+    ranked = sorted(items or [], key=lambda g: -int(g.get("count") or 0))
+    return [g["name"] for g in ranked if g.get("name")][:3]
+
+
+async def genre_spellings(db: AsyncSession) -> dict[str, str]:
+    name = func.unnest(Track.genres).label("g")
+    rows = (await db.execute(select(name).where(Track.status == "present").distinct())).scalars()
+    return {g.casefold(): g for g in rows}
+
+
+def spelt(genre: str, library: dict[str, str]) -> str:
+    """MusicBrainz writes genres in lower case: as the library has it, else "Deep House"."""
+    return library.get(genre.casefold()) or re.sub(r"\b[a-z]", lambda m: m[0].upper(), genre)
+
+
 def suggested_tags(release: dict[str, Any]) -> dict[tuple[int, int], dict[str, list[str]]]:
     """Tags for each (disc, track) position of a release, by MusicBrainz's Picard names."""
     album_artist, album_artist_ids = credit(release.get("artist-credit") or [])
     media = release.get("media") or []
+    group = release.get("release-group") or {}
+    numbers = [li.get("catalog-number") for li in release.get("label-info") or []]
     common: dict[str, list[str]] = {
         "album": [release.get("title") or ""],
         "albumartist": [album_artist],
         "date": [release.get("date") or ""],
+        "originaldate": [group.get("first-release-date") or ""],
+        "label": labels(release),
+        "catalognumber": list(dict.fromkeys(n for n in numbers if n and n != "[none]")),
+        "barcode": [release.get("barcode") or ""],
+        "genre": genre_names(release.get("genres")) or genre_names(group.get("genres")),
         "musicbrainz_albumid": [release["id"]],
         "musicbrainz_albumartistid": album_artist_ids,
-        "musicbrainz_releasegroupid": [(release.get("release-group") or {}).get("id") or ""],
+        "musicbrainz_releasegroupid": [group_id(release) or ""],
         "disctotal": [str(len(media))],
     }
     out: dict[tuple[int, int], dict[str, list[str]]] = {}
@@ -212,6 +260,8 @@ def suggested_tags(release: dict[str, Any]) -> dict[tuple[int, int], dict[str, l
                 "tracknumber": [str(pos)],
                 "tracktotal": [str(medium.get("track-count") or len(tracks))],
                 "discnumber": [str(disc)],
+                "media": [medium.get("format") or ""],
+                "isrc": list(rec.get("isrcs") or []),
             }
             out[(disc, pos)] = {k: [x for x in v if x] for k, v in tags.items()}
     return out
@@ -220,9 +270,6 @@ def suggested_tags(release: dict[str, Any]) -> dict[tuple[int, int], dict[str, l
 def candidate(rel: dict[str, Any]) -> dict[str, Any]:
     """A search result as a row the user picks from."""
     media = rel.get("media") or []
-    labels = [
-        (li.get("label") or {}).get("name") for li in rel.get("label-info") or [] if li.get("label")
-    ]
     formats = [m.get("format") for m in media if m.get("format")]
     return {
         "source": "musicbrainz",
@@ -232,7 +279,7 @@ def candidate(rel: dict[str, Any]) -> dict[str, Any]:
         "artist": credit(rel.get("artist-credit") or [])[0],
         "date": rel.get("date") or None,
         "country": rel.get("country") or None,
-        "label": next((x for x in labels if x), None),
+        "label": next(iter(labels(rel)), None),
         "format": " + ".join(dict.fromkeys(formats)) or None,
         "track_count": int(rel.get("track-count") or 0)
         or sum(int(m.get("track-count") or 0) for m in media)
@@ -306,11 +353,15 @@ async def build_plan(
     items: list[plans.NewItem] = []
     unmatched: list[int] = []
     where = pair(tracks, by_pos, single_disc)
+    spellings = await genre_spellings(db)
     for t in tracks:
         tags = by_pos.get(where[t.id])
         if tags is None:
             unmatched.append(t.id)
             continue
+        # A genre is a matter of taste: only for a track that has none.
+        genre = [] if t.tags.get("genre") else [spelt(g, spellings) for g in tags["genre"]]
+        tags = {**tags, "genre": genre}
         changed: dict[str, list[str] | None] = {
             f: v for f, v in tags.items() if v and v != (t.tags.get(f) or [])
         }
@@ -384,7 +435,7 @@ async def lookup_job(ctx: JobContext) -> dict[str, Any]:
                 art = None
                 if ctx.payload.get("include_art"):
                     await ctx.progress({"step": "fetching cover", "release_id": release_id})
-                    art = await client.front_cover(release_id)
+                    art = await client.front_cover(release_id, group_id(release))
         except MusicBrainzError as e:
             raise JobFailed(str(e)) from e
         owner = ctx.user_id

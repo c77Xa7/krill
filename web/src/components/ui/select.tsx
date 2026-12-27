@@ -16,7 +16,7 @@ function Select({
     <select
       data-slot="select"
       className={cn(
-        'rounded-lg border-2 border-outline bg-surface-raised text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
+        'rounded-lg border-2 border-outline bg-surface-raised font-normal text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
         SIZES[size],
         className,
       )}

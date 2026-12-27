@@ -10,6 +10,9 @@ them as one GitHub Release. The Android app is separate, with its own version (P
 | Windows | `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml` (and `Cargo.lock`) | `Krill_<version>_x64-setup.exe` |
 | Linux | the same files | `Krill_<version>_amd64.deb`, `Krill_<version>_amd64.AppImage` |
 
+Every finished update is released this way, so the website's download buttons, which open the latest
+release, always give the current apps.
+
 Which number to raise:
 - **Patch** (0.2.0 → 0.2.1): fixes only.
 - **Minor** (0.2.1 → 0.3.0): new features, or a database migration that upgrades in place.

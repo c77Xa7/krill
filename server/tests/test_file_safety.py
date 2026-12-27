@@ -1,4 +1,4 @@
-"""Fixes from the review of 2026-12-24 (docs/code-review-2026-12-24.md) for what could lose a file,
+"""Fixes from the review of 2026-12-24 for what could lose a file,
 its history or an undo. Each test failed before its fix."""
 
 import asyncio

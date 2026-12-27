@@ -159,8 +159,8 @@ async def test_uploads_written_piece_by_piece_keep_their_own_limit(
     monkeypatch.setattr(body_limit, "ANYONE", 10)
     monkeypatch.setattr(body_limit, "SIGNED_IN", 10)
     assert authed.app.openapi()["paths"].keys() >= body_limit.STREAMED  # type: ignore[attr-defined]
-    r = await authed.post("/api/radio/import/static", content=b"not a zip " * 10)
-    assert r.status_code == 422
+    for path in body_limit.STREAMED:
+        assert (await authed.post(path, content=b"not xml " * 10)).status_code != 413
     del authed.headers["Authorization"]
     for path in body_limit.STREAMED:
         assert (await authed.post(path, content=b"x" * 100)).status_code == 401

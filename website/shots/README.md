@@ -14,6 +14,9 @@ node website/shots/capture.mjs [name...]                    # raw shots in out/r
 node website/shots/spectrogram.mjs                         # the two small spectrograms (needs ffmpeg)
 server/.venv/Scripts/python website/shots/publish.py        # crop and resize into website/public/img
 node website/shots/readme.mjs                              # the README's pictures, into docs/readme (needs ffmpeg)
+node website/shots/video-clips.mjs [name...]                # films the phone layout into out/video (needs ffmpeg)
+node website/shots/video.mjs [portrait|landscape]          # cuts it into the 30-second Google Play preview
+node website/shots/video.mjs music                         # after a change to tune.mjs: new music, same pictures
 ```
 
 Check the site after any change to it (start `website` first, port 5190). It fails on a console error, a request to

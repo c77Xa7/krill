@@ -10,7 +10,7 @@ web
 
 ## Users
 
-One owner (v1 is single-user). They run Krill on a machine of their own, reach it over HTTPS, and use it to manage and play a large music library. They use it from a desktop browser or the Windows app for library work (tagging, rating, organising), and from an Android phone and Android Auto for listening.
+One owner, and profiles they add for others in the house. The owner runs Krill on a machine of their own, reaches it over HTTPS, and uses it to manage and play a large music library. People use it from a desktop browser or the Windows and Linux apps for library work (tagging, rating, organising), and from an Android phone and Android Auto for listening.
 
 ## Product Purpose
 
@@ -35,7 +35,6 @@ See PROJECT.md for the full specification. Durable constraints for design work:
 - Transcoding is optional and must always be visibly labelled.
 - The AI assistant proposes only; approval happens in the user's own client.
 - Large libraries: tables are virtualised and filtered server-side.
-- Open: rating tag conventions, default storage modes (M2); final screen look (approved at M3 style guide).
 
 ## Brand Commitments
 
@@ -45,14 +44,14 @@ See PROJECT.md for the full specification. Durable constraints for design work:
 
 ## Evidence on Hand
 
-No real library content in the repo. Use the generated test library (`scripts/make_test_library.py`) for demo data and label it synthetic. No logos or artwork exist yet.
+No real library content in the repo. Use the generated test library (`scripts/make_test_library.py`) for demo data and label it synthetic.
 
 ## Product Principles
 
 1. No write without a way back.
 2. Show the truth: format, bitrate, transcoding and pending changes are always visible.
 3. Fast at scale: a 100k-track library must feel as quick as a small one.
-4. One owner, many devices: settings and look follow the user.
+4. One library, many devices: settings and look follow the user.
 
 ## Accessibility & Inclusion
 

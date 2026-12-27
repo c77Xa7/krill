@@ -9,13 +9,12 @@ minutes to hours in a lane of its own (queue.SLOW_JOBS).
 
 Stopping the job keeps what it found so far."""
 
-import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -146,39 +145,6 @@ async def exact_release(
 # --- the job -------------------------------------------------------------------------------
 
 
-def _names(items: list[dict[str, Any]] | None) -> list[str]:
-    """Genre names, the most voted first."""
-    ranked = sorted(items or [], key=lambda g: -int(g.get("count") or 0))
-    return [g["name"] for g in ranked if g.get("name")][:3]
-
-
-def _extra_tags(release: dict[str, Any]) -> dict[str, list[str]]:
-    labels = [(li.get("label") or {}).get("name") for li in release.get("label-info") or []]
-    genres = _names(release.get("genres")) or _names(
-        (release.get("release-group") or {}).get("genres")
-    )
-    numbers = [li.get("catalog-number") for li in release.get("label-info") or []]
-    first = (release.get("release-group") or {}).get("first-release-date")
-    return {
-        "label": list(dict.fromkeys(x for x in labels if x)),
-        "genre": genres,
-        "catalognumber": list(dict.fromkeys(x for x in numbers if x and x != "[none]")),
-        "barcode": [release["barcode"]] if release.get("barcode") else [],
-        "originaldate": [first] if first else [],
-    }
-
-
-async def _genre_spellings(db: AsyncSession) -> dict[str, str]:
-    name = func.unnest(Track.genres).label("g")
-    rows = (await db.execute(select(name).where(Track.status == "present").distinct())).scalars()
-    return {g.casefold(): g for g in rows}
-
-
-def spelt(genre: str, library: dict[str, str]) -> str:
-    """MusicBrainz writes genres in lower case: as the library has it, else "Deep House"."""
-    return library.get(genre.casefold()) or re.sub(r"\b[a-z]", lambda m: m[0].upper(), genre)
-
-
 async def _albums_to_check(db: AsyncSession, album_id: int | None) -> list[int]:
     if album_id is not None:
         return [album_id]
@@ -245,7 +211,7 @@ async def _loose_tags(client: musicbrainz.Client, t: Track) -> dict[str, list[st
         out = {
             "title": [rec.get("title") or ""],
             "artist": [name],
-            "genre": _names(rec.get("genres")),
+            "genre": musicbrainz.genre_names(rec.get("genres")),
         }
         official = [r for r in rec.get("releases") or [] if r.get("status") == "Official"]
         for r in (official or rec.get("releases") or [])[:1]:
@@ -269,7 +235,7 @@ def _fill(
             continue
         values = known.get(field)
         if values and field == "genre":
-            values = [spelt(g, spellings) for g in values]
+            values = [musicbrainz.spelt(g, spellings) for g in values]
         if not values:
             continue
         new: dict[str, list[str] | None] = {field: values}
@@ -303,7 +269,7 @@ async def lookup_job(ctx: JobContext) -> dict[str, Any]:
         else:
             lacking, loose = await _lacking(db, req)
             work = [*lacking, *loose]
-        spellings = await _genre_spellings(db) if "genre" in req.tags else {}
+        spellings = await musicbrainz.genre_spellings(db) if "genre" in req.tags else {}
         try:
             client = musicbrainz.Client(contact)
         except musicbrainz.MusicBrainzError as e:
@@ -386,8 +352,6 @@ def _release_tags(release: dict[str, Any], tracks: list[Track]) -> dict[int, dic
     """Each track's tags on the release: by its title when only one track there has it, else by its
     number, or its place when the counts agree."""
     by_pos = musicbrainz.suggested_tags(release)
-    extra = _extra_tags(release)
-    media = {int(m.get("position") or 1): m.get("format") for m in release.get("media") or []}
     where = musicbrainz.pair(tracks, by_pos, len(release.get("media") or []) <= 1)
     titles: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for pos, tags in by_pos.items():
@@ -398,6 +362,5 @@ def _release_tags(release: dict[str, Any], tracks: list[Track]) -> dict[int, dic
         pos = same[0] if len(same) == 1 else where[t.id]
         tags = by_pos.get(pos) if pos else None
         if pos and tags is not None:
-            medium = media.get(pos[0])
-            out[t.id] = {**tags, **extra, "media": [medium] if medium else []}
+            out[t.id] = tags
     return out

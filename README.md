@@ -76,7 +76,7 @@ one library that you can listen to anywhere, and put right when it's a mess.
 |---|---|
 | **Browse** | By album, artist, label, track or folder. Filter on any tag and keep the filters you use |
 | **Organise** | Renames and files your music by a pattern you set |
-| **Look up** | Fills in tags from MusicBrainz and Bandcamp, and finds missing covers |
+| **Look up** | Fills in tags from MusicBrainz, and finds missing covers |
 | **Tidy** | Finds different spellings of one value. Find and replace, renumber, and remove unwanted tags everywhere |
 | **Spectrogram** | Shows whether a FLAC was probably made from an MP3 |
 | **Convert** | FLAC to MP3 and more, for one album or everything |

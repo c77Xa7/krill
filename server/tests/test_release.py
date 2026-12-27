@@ -27,7 +27,9 @@ def repo(tmp_path: Path) -> Path:
     for f, _ in rel.SOURCES:
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(rel.ROOT / f, tmp_path / f)
-    shutil.copy(rel.ROOT / rel.CHANGELOG, tmp_path / rel.CHANGELOG)
+    (tmp_path / rel.CHANGELOG).write_text(
+        "# Changelog\n\n## [Unreleased]\n\n### Added\n- Something new.\n", encoding="utf-8"
+    )
     return tmp_path
 
 
@@ -43,7 +45,7 @@ def test_bump_check_and_notes(repo: Path) -> None:
     rel.bump("9.8.7", repo, today=date(2026, 12, 5))
     assert set(rel.versions(repo).values()) == {"9.8.7"}
     assert rel.check("9.8.7", repo) == []
-    assert "Nightly database backups" in rel.notes("9.8.7", repo)
+    assert "Something new" in rel.notes("9.8.7", repo)
     changelog = (repo / rel.CHANGELOG).read_text(encoding="utf-8")
     assert "## [Unreleased]\n\n## [9.8.7] - 2026-12-05\n" in changelog
     # Other packages in the lock files keep their versions.

@@ -1,3 +1,4 @@
+import { zip } from '../src/test/zip'
 import { axe, expect, openView, searchPage, test } from './fixtures'
 
 // Radio and Mixes: add a station and a mix by hand (no outside network), see them share a genre,
@@ -10,7 +11,6 @@ test('add a station and a mix, filter them, and manage the shared genre list', a
   await dialog.getByLabel('Name', { exact: true }).fill('E2E FM')
   await dialog.getByLabel('Stream address').fill('http://stream.example/live')
   await dialog.getByLabel('Genres').fill('Deep house')
-  await dialog.getByLabel('Genres').press('Enter')
   await dialog.getByLabel('Mood').fill('Late night')
   await dialog.getByLabel('On air around the clock').check()
   expect(await axe(page)).toEqual([])
@@ -75,7 +75,7 @@ test('add a station and a mix, filter them, and manage the shared genre list', a
   await mix.getByRole('link').first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Edit mix…' }).click()
   dialog = page.getByRole('dialog', { name: 'Edit Mix' })
-  await expect(dialog).toContainText('Deep house')
+  await expect(dialog.getByLabel('Genres')).toHaveValue('Deep house')
   await page.keyboard.press('Escape')
   expect(await axe(page)).toEqual([])
 
@@ -103,4 +103,53 @@ test('add a station and a mix, filter them, and manage the shared genre list', a
   await expect(page.getByRole('list', { name: 'Stations' }).getByRole('list', { name: 'Genres' })).toHaveText(
     'Deep House',
   )
+})
+
+// Decision 215: people move over from the STATIC radio app. Then the map: each pin is its logo.
+test('bring in a STATIC backup, and play a station from its logo on the map', async ({ signedIn: page }) => {
+  const logo =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9v9H0z" fill="red"/></svg>'
+  await page.route('https://img.example/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: logo }))
+  await page.route('https://tile.openstreetmap.org/**', (r) => r.abort())
+  const at = (name: string, latitudeSource: number, longitudeSource: number, imageSource?: string) => ({
+    id: name,
+    nameSource: name,
+    streamUrl: `http://stream.example/${encodeURIComponent(name)}`,
+    latitudeSource,
+    longitudeSource,
+    imageSource,
+  })
+  const stations = [
+    at('<b>Moved</b> FM', 51.5, -0.1, 'https://img.example/moved.svg'),
+    at('No Logo FM', 35.6, 139.7),
+  ]
+  await page.goto('/settings#import-from-static')
+  const section = page.getByRole('dialog')
+  await section.getByLabel('Backup file (.zip)').setInputFiles({
+    name: 'static-backup.zip',
+    mimeType: 'application/zip',
+    buffer: zip({ 'stations.json': JSON.stringify({ stations }) }),
+  })
+  await section.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(section.getByText('2 stations: 2 added, 0 updated, 0 skipped')).toBeVisible()
+
+  await page.goto('/radio')
+  await page.getByRole('radio', { name: 'Map' }).click()
+  const map = page.getByRole('region', { name: 'Stations on a map' })
+  const pin = map.getByRole('button', { name: '<b>Moved</b> FM' })
+  await expect(pin.locator('img')).toHaveAttribute('src', 'https://img.example/moved.svg')
+  await expect(map.getByRole('button', { name: 'No Logo FM' })).toBeVisible()
+  await pin.hover()
+  await expect(map.getByRole('tooltip')).toHaveText('<b>Moved</b> FM') // as text, not as HTML
+  await pin.click()
+  const bar = page.getByRole('contentinfo', { name: 'Player' })
+  await expect(bar).toContainText('<b>Moved</b> FM')
+  expect(await axe(page)).toEqual([])
+  await page.getByRole('radio', { name: 'Cards' }).click()
+  for (const s of stations) {
+    page.once('dialog', (d) => void d.accept())
+    await page.getByRole('button', { name: `More for ${s.nameSource}` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(page.getByRole('button', { name: `Play ${s.nameSource}` })).toBeHidden()
+  }
 })

@@ -7,7 +7,7 @@ const call = async (method, path, body) => { const r = await fetch(API + path, {
 const put = (k, value) => call('PUT', `/api/me/settings/${k}`, { value })
 await put('ui.theme', { mode: 'dark', accents: { dark: '#C6FF00', light: '#FF2E88' } })
 const lib = await call('GET', '/api/library/settings')
-await call('PUT', '/api/library/settings', { ...lib, read_only: false, musicbrainz_enabled: false, bandcamp_enabled: false })
+await call('PUT', '/api/library/settings', { ...lib, read_only: false, musicbrainz_enabled: false })
 const tracks = (await call('POST', '/api/tracks/query', { limit: 500, with_total: false })).items
 const rnd = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
 const now = Date.now()

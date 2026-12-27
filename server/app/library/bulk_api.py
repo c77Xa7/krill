@@ -4,7 +4,7 @@ it reaches the files. IDs only: clients never send paths."""
 
 import base64
 import binascii
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -15,7 +15,6 @@ from app.auth import access
 from app.auth.deps import CurrentAuth, DbSession
 from app.jobs import queue
 from app.library import (
-    bandcamp,
     batch,
     convert,
     cover,
@@ -192,17 +191,6 @@ class MusicBrainzRequest(BaseModel):
     )
 
 
-class BandcampRequest(BaseModel):
-    url: str = Field(max_length=500, description="A Bandcamp album page address")
-    include_art: bool = Field(default=True, description="Also suggest the album's cover")
-    page: str | None = Field(
-        default=None,
-        max_length=bandcamp.MAX_PAGE_BYTES,
-        description="The album page's HTML, copied from the user's own browser when Bandcamp "
-        "refuses Krill's requests; read instead of fetching the page",
-    )
-
-
 class TagSearchRequest(BaseModel):
     artist: str | None = Field(default=None, max_length=300, description="Default: album artist")
     album: str | None = Field(default=None, max_length=300, description="Default: album title")
@@ -220,33 +208,6 @@ async def tag_search(
         db,
         "tag_search",
         {"album_id": album_id, "artist": body.artist, "album": body.album},
-        user_id=auth[0].id,
-        max_attempts=1,
-    )
-    await db.commit()
-    return JobOut.model_validate(job, from_attributes=True)
-
-
-@router.post("/albums/{album_id}/bandcamp", status_code=status.HTTP_202_ACCEPTED)
-async def bandcamp_lookup(
-    album_id: int, body: BandcampRequest, auth: CurrentAuth, db: DbSession
-) -> JobOut:
-    """Read a Bandcamp album page as a job; its result names the plan to review."""
-    if await db.get(Album, album_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such album")
-    if not await settings_service.get(db, "bandcamp.enabled"):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Bandcamp suggestions are turned off.")
-    payload: dict[str, Any] = {"album_id": album_id, "include_art": body.include_art}
-    try:
-        payload["url"] = url = bandcamp.check_album_url(body.url)
-        if body.page:
-            payload["data"] = bandcamp.pasted_page(body.page, url)
-    except bandcamp.BandcampError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
-    job = await queue.enqueue(
-        db,
-        "bandcamp_lookup",
-        payload,
         user_id=auth[0].id,
         max_attempts=1,
     )

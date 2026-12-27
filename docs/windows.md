@@ -96,16 +96,8 @@ Your Krill server hands out the installer:
    upgrades Krill in place. Your settings (stored under `%LOCALAPPDATA%\io.github.c77xa7.krill`)
    and the device token are kept.
 
-Between releases, builds are numbered so that they count as newer than the last one: add 1 to
-`apps/windows/build-number.txt` and build version 0.1.<that number> (the version of the last release,
-with the number in the third place). In Git Bash, from the repository root:
-
-```
-pnpm --filter @krill/windows build --config "{\"version\":\"0.1.$(cat apps/windows/build-number.txt)\"}"
-```
-
-So the next release must raise the second number (0.2.0), or the app would not see it as newer. The app
-carries its own copy of the web pages: a change to the web app reaches it with the next installer.
+The app carries its own copy of the web pages: a change to the web app reaches it with the next installer, so
+every finished update is a release (docs/releasing.md).
 
 The app and the installer take their version from `"version"` in `apps/windows/package.json`,
 which `python scripts/release.py bump 0.2.0` sets with every other version (docs/releasing.md).
@@ -118,7 +110,7 @@ Settings → Apps → Installed apps → Krill → Uninstall. Tick "Delete the a
 uninstaller to remove the settings too; the Credential Manager entry goes when you sign out (or
 remove it there by hand).
 
-## Owner test steps
+## Test steps before a release
 
 Use a server with the generated test library, not your real music, until you are happy with the
 results. Run them on Windows 11 and on Windows 10 22H2 (x64).
@@ -218,7 +210,7 @@ server's address or the Shared Links public address (docs/install.md, "Casting t
 
 ## Known limits
 
-- Casting was checked against a pretend Chromecast written for the test, not a real one (owner test steps).
+- Casting was checked against a pretend Chromecast written for the test, not a real one (test steps above).
   After Krill is closed, the track that is playing on the device plays to its end and Krill does not rejoin it.
 - Ctrl-click and middle-click on a link inside Krill do nothing: the app has no tabs.
 - Behind a Cloudflare Access login you log in again when Access's session ends (below).
@@ -227,7 +219,7 @@ server's address or the Shared Links public address (docs/install.md, "Casting t
   entry), minimise to tray, single instance and sign-out worked there. The media keys and the
   Windows media overlay could **not** be checked (that machine has no running audio service, and
   even Microsoft Edge registered no media session there), and the installer was installed, run and
-  removed there, but not used to upgrade an older version. The owner test steps are the first real run of those.
+  removed there, but not used to upgrade an older version. The test steps above cover those.
 - `HardwareMediaKeyHandling` is a WebView2 browser flag; Microsoft documents such flags as
   subject to change. If a WebView2 update breaks media keys, the fallback is a native media
   session in Rust (Windows `SystemMediaTransportControls`).

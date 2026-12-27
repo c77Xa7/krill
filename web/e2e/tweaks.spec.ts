@@ -854,6 +854,10 @@ test('the profile grows out of the menu; version history and Ko-fi in Settings',
     'href',
     'https://ko-fi.com/krillfm',
   )
+  await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
+    'href',
+    'https://krillfm.cc/privacy',
+  )
   await page.getByRole('button', { name: 'Version History' }).click()
   const history = page.getByRole('dialog', { name: 'Version History' })
   await history.getByText('Added').first().click()

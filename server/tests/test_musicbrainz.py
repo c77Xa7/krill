@@ -30,6 +30,7 @@ def release_json(album: Album, tracks: list[Track], release_id: str = RELEASE) -
         "title": f"{album.title} (MB)",
         "date": "2019-05-01",
         "release-group": {"id": "rg-0001"},
+        "label-info": [{"label": {"name": n}} for n in ("Warp", "Ninja Tune")],
         "artist-credit": [{"name": "MB Artist", "joinphrase": "", "artist": {"id": "ar-1"}}],
         "media": [
             {
@@ -55,14 +56,18 @@ class FakeMusicBrainz:
         self.releases: dict[str, dict[str, Any]] = {}
         self.search: list[dict[str, Any]] = []
         self.cover: bytes | None = None
+        self.group_cover: bytes | None = None
+        self.cover_failures = 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append((time.monotonic(), request))
         path = request.url.path
         if request.url.host == "coverartarchive.org":
-            if self.cover is None:
-                return httpx.Response(404)
-            return httpx.Response(200, content=self.cover)
+            if self.cover_failures:
+                self.cover_failures -= 1
+                raise httpx.ConnectTimeout("slow")
+            data = self.group_cover if path.startswith("/release-group/") else self.cover
+            return httpx.Response(200, content=data) if data else httpx.Response(404)
         if path.startswith("/ws/2/release/"):
             rel = self.releases.get(path.rsplit("/", 1)[1])
             return httpx.Response(200, json=rel) if rel else httpx.Response(404)
@@ -116,8 +121,23 @@ async def test_lookup_by_release_id_makes_a_plan(
     album_id, n = album.id, len(tracks)
     track_ids = [t.id for t in tracks]
     paths = [music / t.relative_path for t in tracks]
+    # One track has no genre; the others keep theirs.
+    r = await authed.post(f"/api/tracks/{track_ids[0]}/tags", json={"changes": {"genre": None}})
+    assert r.status_code == 202, r.text
+    await run_queued(db)
+    db.expire_all()  # writing a tag reads the album again
+    tracks = [await fresh(db, i) for i in track_ids]
+    album = await db.get(Album, album_id)
+    assert album is not None
     album.mb_release_id = RELEASE
-    mb.releases[RELEASE] = release_json(album, tracks)
+    release = release_json(album, tracks)
+    release |= {"barcode": "0123456789012", "genres": [{"name": "deep house", "count": 2}]}
+    release["release-group"]["first-release-date"] = "1994-03"
+    release["label-info"][0]["catalog-number"] = "WARP 1"
+    release["label-info"][1]["catalog-number"] = "[none]"
+    release["media"][0]["format"] = '12" Vinyl'
+    release["media"][0]["tracks"][0]["recording"]["isrcs"] = ["GBAYE9400001"]
+    mb.releases[RELEASE] = release
     mb.cover = jpeg("#123456")
     await db.commit()
 
@@ -147,12 +167,25 @@ async def test_lookup_by_release_id_makes_a_plan(
     assert first["musicbrainz_trackid"]["new"] == ["rec-1"]
     assert first["album"]["new"] == ["Questions? Answers: All* (MB)"]
     assert first["date"]["new"] == ["2019-05-01"]
+    assert first["label"]["new"] == ["Warp", "Ninja Tune"]
+    more = {
+        "originaldate": ["1994-03"],
+        "catalognumber": ["WARP 1"],
+        "barcode": ["0123456789012"],
+        "media": ['12" Vinyl'],
+        "isrc": ["GBAYE9400001"],
+        "genre": ["Deep House"],
+    }
+    assert {f: first[f]["new"] for f in more} == more
+    assert n > 1 and all("genre" not in i["changes"] for i in items[1:])
 
     out = await approve(authed, db, plan_id)
     assert out["status"] == "applied", out
     info = read_file(paths[0])
     assert info.title == "MB Title 1"
     assert info.tags["musicbrainz_albumid"] == [RELEASE]
+    assert info.tags["label"] == ["Warp", "Ninja Tune"]
+    assert {f: info.tags.get(f) for f in more} == more
     assert read_embedded_art(paths[0]) == mb.cover
 
     # Looking up again finds nothing to change (the album regrouped under its new title).
@@ -270,6 +303,23 @@ async def test_suggested_cover_replaces_the_folder_image(
     out = await approve(authed, db, plan_id)
     assert out["status"] == "applied", out
     assert (folder / "cover.jpg").read_bytes() == mb.cover
+
+
+async def test_cover_of_another_edition_and_a_slow_archive(mb: FakeMusicBrainz) -> None:
+    """An edition without a picture of its own takes the one its release group shows, and one
+    failed connection to the archive is tried again."""
+    mb.group_cover = jpeg("#123456")
+    mb.cover_failures = 1
+    async with musicbrainz.Client(CONTACT) as client:
+        assert await client.front_cover("rel", "group") == mb.group_cover
+        assert await client.front_cover("rel") is None
+        mb.cover = jpeg("#654321")
+        assert await client.front_cover("rel", "group") == mb.cover  # its own comes first
+
+
+def test_labels_leaves_out_no_label() -> None:
+    info = [{"label": {"name": n}} for n in ("[no label]", "Warp", "Warp")] + [{"label": None}]
+    assert musicbrainz.labels({"label-info": info}) == ["Warp"]
 
 
 def test_pair_without_track_numbers() -> None:

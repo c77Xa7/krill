@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { addMix, lookupMix, updateMix, type Mix, type MixIn } from '@/features/radio/api'
 import { RemoteCover } from '@/features/browse/remote-cover'
 import { FormRow, GenresInput, TermInput } from '@/features/radio/fields'
@@ -175,14 +176,10 @@ function MixForm({ mix, shared, onDone }: { mix?: Mix; shared?: string; onDone: 
         <TermInput kind="style" label="Style" value={m.style} onChange={(style) => set({ style })} />
       </div>
       <FormRow label="Description">
-        <textarea
-          rows={2}
-          className="rounded-md border-2 border-outline bg-surface-raised px-3 py-2 text-[14px] font-normal"
-          {...text('description')}
-        />
+        <Textarea rows={2} {...text('description')} />
       </FormRow>
-      <fieldset className="flex flex-col gap-2 rounded-lg border-2 border-outline/40 p-3">
-        <legend className="px-1 text-[13px] font-semibold">Tracklist</legend>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-[13px] font-medium">Tracklist</legend>
         {rows.length > 0 && (
           <ol className="flex flex-col gap-1.5">
             {rows.map((r, i) => (

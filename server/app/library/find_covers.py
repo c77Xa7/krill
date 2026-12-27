@@ -51,7 +51,7 @@ async def _cover(
         if data := await _deezer(http, album):
             return data
     if mb and (release := await health_mb.exact_release(mb, album, tracks)):
-        return await mb.front_cover(release["id"])
+        return await mb.front_cover(release["id"], musicbrainz.group_id(release))
     return None
 
 

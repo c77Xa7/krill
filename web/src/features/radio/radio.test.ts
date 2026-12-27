@@ -29,7 +29,10 @@ describe('STATIC import summary', () => {
       '1 new genre, mood or style',
       '21 station images stored',
     ])
-    expect(summary({ ...r, images_not_kept: 2 })[4]).toMatch(/^2 station images not kept/)
+    expect(summary({ ...r, images_not_kept: 2 })[4]).toMatch(/^2 station images not kept: not a readable/)
+    expect(summary({ ...r, images_not_kept: 2 }, true)[3]).toMatch(
+      /^2 station images not kept: without a server/,
+    )
   })
 })
 

@@ -26,8 +26,8 @@ const SAMPLE = [
 ]
 
 /**
- * Every component in both modes with a choice of accents (T3.2). This is the owner's
- * approval gate for the look; it renders real components, not pictures of them.
+ * Every component in both modes with a choice of accents (T3.2), to check the look by eye.
+ * It renders real components, not pictures of them. Nothing links here: open /styleguide.
  */
 export function StyleGuidePage() {
   const [accent, setAccent] = useState<Record<ResolvedMode, string>>({ dark: '#0266FC', light: '#FF2E88' })
