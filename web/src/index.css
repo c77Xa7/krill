@@ -1171,8 +1171,8 @@ div[data-lifted] {
    Settings' cards each in a colour of the brand. */
 html[data-look='lively'] {
   --ink: #0f0f10;
-  /* Its blocks: details, player, round buttons and hover, the header, and the phone's tabs. Settings'
-     cards take turns. Pressing Lively in Settings puts them in another order (lib/theme.ts). */
+  /* Its blocks: details, player, round buttons and hover, the header, and the phone's tabs. The menu's
+     buttons and Settings' cards are all the third. Pressing Lively in Settings puts them in another order (lib/theme.ts). */
   --block-1: #00e5a0;
   --block-2: #ff5f1f;
   --block-3: #ffe600;
@@ -1240,44 +1240,26 @@ html[data-look='lively'] {
   & [data-tiles] > * {
     --foreground: var(--ink);
     --muted-foreground: var(--ink);
-    --tile: var(--block-4);
-    background-color: var(--tile);
+    background-color: var(--block-3);
     color: var(--ink);
-    &:nth-child(6n + 2) {
-      --tile: var(--block-5);
-    }
-    &:nth-child(6n + 3) {
-      --tile: var(--block-3);
-    }
-    &:nth-child(6n + 4) {
-      --tile: var(--block-2);
-    }
-    &:nth-child(6n + 5) {
-      --tile: #ffffff;
-    }
-    &:nth-child(6n) {
-      --tile: var(--block-1);
+  }
+  @media (hover: hover) {
+    & [data-tiles] > .press.hover\:bg-accent:hover:not(:disabled) {
+      background-color: #ffffff;
     }
   }
-  /* The menu at the top right: the light and dark switch, the buttons and the profile each in a colour,
-     white under the pointer. */
+  /* The menu at the top right: the light and dark switch, the buttons and the profile, all in the one
+     colour Settings' cards have too, white under the pointer. */
   & [data-app-menu] {
     & [role='radiogroup'] {
       @apply lively-block;
-      --surface: var(--block-1);
-    }
-    & [data-tiles] > :nth-child(5) {
-      --tile: var(--block-4);
+      --surface: var(--block-3);
     }
     & [data-menu-foot] .press {
       --foreground: var(--ink);
       --muted-foreground: var(--ink);
-      --tile: var(--block-5);
-      background-color: var(--tile);
+      background-color: var(--block-3);
       color: var(--ink);
-    }
-    & [data-menu-foot] > .press:last-child {
-      --tile: var(--block-3);
     }
     @media (hover: hover) {
       & .press.hover\:bg-accent:hover:not(:disabled) {
@@ -1344,10 +1326,16 @@ html[data-look='lively'] {
     &[data-main-color] .grid-page:has(main.grid-bg) {
       background-color: color-mix(in srgb, var(--block-1), #ffffff 25%);
     }
-    /* Track rows are white cards, as on wide screens. */
-    &[data-main-color] main.grid-bg [data-track-row] {
-      --surface: var(--surface-raised);
-    }
+  }
+  /* Track rows are Classic's light grey, also on a coloured main panel in dark mode: calmer than white
+     under the lighter table header. On Lively's plain light panel it is the darker one, to be seen. */
+  &:not(.dark) [data-track-row] {
+    --surface: #e0deda;
+    --surface-raised: #e0deda;
+  }
+  &[data-main-color] main.grid-bg [data-track-row] {
+    --surface: #e0deda;
+    --surface-raised: #f2f0ec;
   }
   /* Every round button is the same colour; one that is switched on is black. */
   & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']),

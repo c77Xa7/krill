@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   Brackets,
   ClipboardPaste,
+  Combine,
   Copy,
   CornerUpRight,
   Disc3,
@@ -374,7 +375,7 @@ export function albumActions(a: {
       {
         label: 'Edit album…',
         Icon: Pencil,
-        onSelect: () => planDialog.open({ kind: 'album', albumId: a.id, label: `“${a.title}”` }),
+        onSelect: () => planDialog.open({ kind: 'album', albumIds: [a.id], label: `“${a.title}”` }),
       },
       {
         label: 'Renumber tracks…',
@@ -415,11 +416,18 @@ export function albumActions(a: {
   })
 }
 
+/** The editor over several albums at once, to give them the tags that make them one. */
+export const mergeAlbums = (albumIds: number[]) =>
+  planDialog.open({ kind: 'album', albumIds, label: plural(albumIds.length, 'album') })
+
 /** The menu of several albums picked together: what makes sense for all of them at once. */
 export function albumsActions(albums: Parameters<typeof albumActions>[0][]): Actions {
   if (albums.length === 1) return albumActions(albums[0])
   const target = { album_ids: albums.map((a) => a.id) }
   return allowed({
+    ...(mayEdit() && {
+      item: [{ label: 'Merge…', Icon: Combine, onSelect: () => mergeAlbums(target.album_ids) }],
+    }),
     ...planActions(target, plural(albums.length, 'selected album')),
     download: downloadActions(plural(albums.length, 'album'), target),
   })

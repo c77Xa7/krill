@@ -844,17 +844,45 @@ for (const mode of ['dark', 'light'] as const)
         await page.screenshot({
           path: `test-results/screens/lively-${mode}-${width}${path.replace('/', '-')}.png`,
         })
+        if (path === '/settings') {
+          const cards = await page
+            .locator('main [data-tiles] > *')
+            .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor))
+          expect(new Set(cards).size, cards.join()).toBe(1)
+        }
         if (path !== '/tracks') continue
-        expect(await back('[data-track-row]')).toBe('rgb(255, 255, 255)')
-        // The menu's buttons are coloured too.
+        // Classic's light grey, wide and on phones.
+        expect(await back('[data-track-row]')).toBe(phone ? 'rgb(224, 222, 218)' : 'rgb(242, 240, 236)')
+        // The menu's buttons are all in one colour.
         await page.getByRole('button', { name: /^Menu/ }).click()
         await page.waitForTimeout(600)
-        expect(await back('[data-app-menu] [data-tiles] > *')).toBe(colour[0])
+        const buttons = await page
+          .locator('[data-app-menu] :is([data-tiles] > *, [data-menu-foot] .press, [role=radiogroup])')
+          .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor))
+        expect(buttons.length).toBeGreaterThan(6)
+        expect(new Set(buttons).size, buttons.join()).toBe(1)
         expect(await axe(page), `menu at ${width}`).toEqual([])
         await page.screenshot({ path: `test-results/screens/lively-${mode}-${width}-menu.png` })
         await page.keyboard.press('Escape')
       }
     }
+    // On the plain panel a row still stands out.
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await page.goto('/settings')
+    await page.getByRole('button', { name: 'Appearance' }).click()
+    await page.getByRole('checkbox', { name: 'Colour the main panel too' }).uncheck()
+    await expect.poll(() => back('main.grid-bg')).toBe(plain)
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('button', { name: 'Back' })
+      .or(page.getByRole('link', { name: 'Krill' }))
+      .first()
+      .click()
+    await page.getByRole('link', { name: 'Tracks', exact: true }).first().click()
+    expect(await back('[data-track-row]')).not.toBe(await back('main.grid-bg'))
+    expect(await axe(page)).toEqual([])
+    await page.screenshot({ path: `test-results/screens/lively-${mode}-plain-tracks.png` })
+    await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && r.url().endsWith('/ui.theme') && r.ok(),

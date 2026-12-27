@@ -1,4 +1,4 @@
-import { FileAudio, FolderTree, Image, ListChecks, PencilLine, Trash2, X } from 'lucide-react'
+import { Combine, FileAudio, FolderTree, Image, ListChecks, PencilLine, Trash2, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { downloadActions } from '@/features/downloads/actions'
@@ -23,6 +23,7 @@ export function SelectionBar({
   count,
   label,
   actions,
+  onMerge,
   onAll,
   onClear,
 }: {
@@ -33,6 +34,8 @@ export function SelectionBar({
   label: string
   /** The selection's menu. */
   actions: () => Actions
+  /** Makes one album of the selected albums. */
+  onMerge?: () => void
   /** Selects everything the page's filters match; left out when it all is. */
   onAll?: () => void
   onClear: () => void
@@ -57,6 +60,11 @@ export function SelectionBar({
       {onAll && (
         <Button variant="outline" size="sm" onClick={onAll}>
           <ListChecks aria-hidden="true" /> Select all
+        </Button>
+      )}
+      {onMerge && mayEdit() && (
+        <Button variant="outline" size="sm" onClick={onMerge}>
+          <Combine aria-hidden="true" /> Merge…
         </Button>
       )}
       {plans.filter((a) => a.kind !== 'delete').map(plan)}

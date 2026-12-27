@@ -6,6 +6,16 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+- Merge several albums into one: select them on the Albums page and choose Merge. The dialog shows which tags differ
+  between them, marks the ones that keep them apart, and gives every track the values you choose.
+
+### Changed
+- In Lively all buttons in the menu and all cards in Settings have the same colour, and track rows are Classic's light
+  grey.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
@@ -268,7 +278,6 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
   genres too; the tag editors suggest genres from it.
 
 ### Changed
-
 - Krill's licence is now the GNU AGPL, version 3. Settings links to the source code.
 - Health's sections are folded until you open them.
 - The menu is a grid: Assistant, Health and Tidy Values, then Downloads, Rescan and Trash, then who is signed in and

@@ -287,7 +287,7 @@ function AlbumInfo({ id }: { id: number }) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => planDialog.open({ kind: 'album', albumId: a.id, label: `“${a.title}”` })}
+            onClick={() => planDialog.open({ kind: 'album', albumIds: [a.id], label: `“${a.title}”` })}
           >
             Edit album tags
           </Button>

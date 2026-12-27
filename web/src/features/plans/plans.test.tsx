@@ -207,7 +207,7 @@ describe('album editor', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    act(() => planDialog.open({ kind: 'album', albumId: 1, label: '“Mix”' }))
+    act(() => planDialog.open({ kind: 'album', albumIds: [1], label: '“Mix”' }))
 
     const genre = await screen.findByLabelText('Genre')
     expect(genre).toHaveValue('Rock')
@@ -384,7 +384,7 @@ describe('dialogs that change files', () => {
     dialogs((path) =>
       path === '/api/albums/1/tags' ? json([{ track_id: 11, tags: { genre: ['Rock'] } }]) : undefined,
     )
-    act(() => planDialog.open({ kind: 'album', albumId: 1, label: '“Mix”' }))
+    act(() => planDialog.open({ kind: 'album', albumIds: [1], label: '“Mix”' }))
     const genre = await screen.findByLabelText('Genre')
     await userEvent.clear(genre)
     await userEvent.type(genre, 'Jazz')

@@ -11,7 +11,7 @@ import { useIssuesOnly } from '@/features/library/flags'
 import { plural } from '@/features/library/format'
 import { SelectionBar } from '@/features/plans/selection-bar'
 import { cleanGroup, withText } from '@/features/tracks/filter-builder'
-import { albumsActions } from '@/features/shell/item-actions'
+import { albumsActions, mergeAlbums } from '@/features/shell/item-actions'
 import { useDebounced } from '@/features/shell/page-toolbar'
 import { useFirstPageOnLeave } from '@/lib/infinite'
 import { useMultiSelect } from '@/lib/multi-select'
@@ -121,6 +121,7 @@ export function AlbumsPage() {
           count={plural(chosen.length, 'album')}
           label={plural(chosen.length, 'selected album')}
           actions={() => albumsActions(items.filter((a) => selected.has(a.id)))}
+          onMerge={chosen.length > 1 ? () => mergeAlbums(chosen) : undefined}
           onAll={chosen.length < ids.length || albums.hasNextPage ? () => void selectAll() : undefined}
           onClear={clear}
         />

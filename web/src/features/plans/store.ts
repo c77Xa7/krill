@@ -9,7 +9,8 @@ export type PlanDialog =
   | { kind: 'art'; target: Target; label: string }
   | { kind: 'convert'; target: Target; label: string }
   | { kind: 'delete'; target: Target; label: string }
-  | { kind: 'album'; albumId: number; label: string }
+  /** Several albums: the same form, to make one album of them. */
+  | { kind: 'album'; albumIds: number[]; label: string }
   | { kind: 'renumber'; albumId: number; label: string }
   | { kind: 'review'; planId: number }
   | null

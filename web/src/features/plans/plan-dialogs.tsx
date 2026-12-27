@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { mayDelete } from '@/lib/profile'
 import { toast } from '@/lib/toast'
 
@@ -36,6 +36,8 @@ import { fieldName, listTidyFields } from '@/features/tidy/api'
 import { useSettled } from '@/lib/settled'
 import { cn } from '@/lib/utils'
 
+import { compareAlbums, compilationOf, sharedValue, type Difference } from './merge'
+
 const FIELDS = ['title', 'artist', 'album', 'albumartist', 'compilation', 'genre', 'label', 'date', 'composer', 'comment', 'tracknumber', 'tracktotal', 'discnumber', 'disctotal'] // prettier-ignore
 const OPS: { id: BatchOp['op']; label: string }[] = [
   { id: 'set', label: 'Set' },
@@ -50,14 +52,19 @@ const OPS: { id: BatchOp['op']; label: string }[] = [
 ]
 
 const albumTagsQuery = (id: number) => ({ queryKey: ['album-tags', id], queryFn: () => getAlbumTags(id) })
+const albumQuery = (id: number) => ({ queryKey: ['album', id], queryFn: () => getAlbum(id) })
 
 /** Every plan dialog, mounted once in the app shell; any page opens one through `planDialog`. */
 export function PlanDialogs() {
   const d = planDialog.use()
   const qc = useQueryClient()
-  const albumId = d?.kind === 'album' ? d.albumId : null
-  const albumTags = useQuery({ ...albumTagsQuery(albumId ?? 0), enabled: albumId !== null })
-  const ready = useSettled(d && d.kind !== 'review' ? d.kind : null, albumId !== null && albumTags.isPending)
+  const albumIds = d?.kind === 'album' ? d.albumIds : []
+  const albumTags = useQueries({ queries: albumIds.map(albumTagsQuery) })
+  const albums = useQueries({ queries: albumIds.length > 1 ? albumIds.map(albumQuery) : [] })
+  const ready = useSettled(
+    d && d.kind !== 'review' ? d.kind : null,
+    [...albumTags, ...albums].some((q) => q.isPending),
+  )
   function review(plan: Plan) {
     void qc.invalidateQueries({ queryKey: ['plans'] })
     planDialog.open({ kind: 'review', planId: plan.id })
@@ -84,7 +91,7 @@ export function PlanDialogs() {
             <RenumberForm key={d.albumId} albumId={d.albumId} label={d.label} onPlan={apply} />
           )}
           {d?.kind === 'album' && (
-            <AlbumForm key={d.albumId} albumId={d.albumId} label={d.label} onPlan={apply} />
+            <AlbumForm key={d.albumIds.join()} albumIds={d.albumIds} label={d.label} onPlan={apply} />
           )}
         </DialogContent>
       </Dialog>
@@ -755,45 +762,57 @@ const ALBUM_FIELDS = [
   ['tracknumber', 'Track number'],
   ['date', 'Year'],
   ['comment', 'Comments'],
+  ['musicbrainz_albumid', 'MusicBrainz release'],
 ] as const
+type AlbumField = (typeof ALBUM_FIELDS)[number][0]
 
 /** One form over a whole album: each field shows the album's shared value, or "Mixed" when the
- * tracks differ. Only fields the user changes become plan operations, applied to every track. */
+ * tracks differ. Only fields the user changes become plan operations, applied to every track.
+ * Over several albums it merges them: it shows which tags differ between the albums, and the ones
+ * that keep them apart are filled in with the biggest album's value. */
 function AlbumForm({
-  albumId,
+  albumIds,
   label,
   onPlan,
 }: {
-  albumId: number
+  albumIds: number[]
   label: string
   onPlan: (p: Plan) => void
 }) {
-  const tags = useQuery(albumTagsQuery(albumId))
-  const album = useQuery({ queryKey: ['album', albumId], queryFn: () => getAlbum(albumId) })
+  const merging = albumIds.length > 1
+  const tags = useQueries({ queries: albumIds.map(albumTagsQuery) })
+  const details = useQueries({ queries: albumIds.map(albumQuery) })
+  const albums = details.flatMap((q) => q.data ?? [])
+  // Merging needs the albums too: what they are shown as where a tag is missing.
+  const needed = merging ? [...tags, ...details] : tags
+  const pending = needed.some((q) => q.isPending)
+  const error = needed.find((q) => q.isError)?.error
   const [edits, setEdits] = useState<Record<string, string>>({})
   const id = useId()
   const [file, setFile] = useState<File | null>(null)
-  const rows = useMemo(() => tags.data ?? [], [tags.data])
+  const rowsOf = tags.map((q) => q.data ?? [])
+  const rows = rowsOf.flat()
   // Field -> the shared value ('; '-joined), or null when the tracks disagree.
-  const shared = useMemo(() => {
-    const out: Record<string, string | null> = {}
-    for (const [key] of ALBUM_FIELDS) {
-      const vals = new Set(rows.map((r) => (r.tags[key] ?? []).join('; ')))
-      out[key] = vals.size > 1 ? null : ([...vals][0] ?? '')
-    }
-    return out
-  }, [rows])
-  // Whether it is a compilation: true, false, or null when only some tracks say so.
-  const isCompilation = useMemo(() => {
-    const on = rows.filter((r) => ['1', 'true'].includes((r.tags.compilation?.[0] ?? '').toLowerCase()))
-    return on.length === 0 ? false : on.length === rows.length ? true : null
-  }, [rows])
+  const shared = Object.fromEntries(ALBUM_FIELDS.map(([key]) => [key, sharedValue(rows, key)]))
+  const isCompilation = compilationOf(rows)
+  const compare = merging && !pending && !error ? compareAlbums(albums, rowsOf) : null
+  const apart = compare?.apart ?? {}
+  // What keeps the albums apart comes first; a release ID is only there for that.
+  const fields = [
+    ...ALBUM_FIELDS.filter(([key]) => key in apart),
+    ...ALBUM_FIELDS.filter(([key]) => !(key in apart) && key !== 'musicbrainz_albumid'),
+  ]
+  const valueOf = (key: AlbumField) => edits[key] ?? apart[key] ?? shared[key] ?? ''
+  /** Tags that still keep the albums apart, because nothing is filled in for them. */
+  const unset = fields.filter(([key]) => key in apart && !split(valueOf(key)).length)
   const [compilation, setCompilation] = useState<boolean | null>(null)
-  const ops: BatchOp[] = ALBUM_FIELDS.flatMap(([key]): BatchOp[] => {
-    if (!(key in edits)) return []
-    const next = split(edits[key])
+  const ops: BatchOp[] = fields.flatMap(([key]): BatchOp[] => {
+    if (!(key in edits) && !(key in apart)) return []
+    // An album has one name, which may hold a ";" itself.
+    const values = (v: string) => (key === 'album' ? [v.trim()].filter(Boolean) : split(v))
+    const next = values(valueOf(key))
     const before = shared[key]
-    if (before === null ? !next.length : next.join('\u0000') === split(before).join('\u0000')) return []
+    if (before === null ? !next.length : next.join('\u0000') === values(before).join('\u0000')) return []
     return [next.length ? { op: 'set', field: key, values: next } : { op: 'clear', field: key }]
   })
   if (compilation !== null && compilation !== isCompilation)
@@ -823,35 +842,65 @@ function AlbumForm({
     e.preventDefault()
     if (ops.length || file) create.mutate()
   }
-  const a = album.data
+  const a = albums[0]
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div>
-        <DialogTitle>Edit Album</DialogTitle>
+        <DialogTitle>{merging ? 'Merge Albums' : 'Edit Album'}</DialogTitle>
         <DialogDescription>
           {label}
-          {rows.length ? `, ${plural(rows.length, 'track')}` : ''}. Changes apply to every track; you can undo
-          them.
+          {rows.length ? `, ${plural(rows.length, 'track')}` : ''}.{' '}
+          {merging
+            ? 'They show as separate albums because the tags marked “Keeps them apart” differ. Press a value under a tag to use it for every track. You can undo the merge.'
+            : 'Changes apply to every track; you can undo them.'}
         </DialogDescription>
       </div>
-      {tags.isPending ? (
+      {compare && (
+        <ol aria-label="Albums to merge" className="flex max-h-56 flex-col gap-2 overflow-y-auto">
+          {albums.map((x, i) => (
+            <li key={x.id} className="flex items-center gap-3 text-[13px]">
+              <span className="w-5 shrink-0 text-right font-mono font-bold">{i + 1}</span>
+              <Cover kind="album" id={x.has_art ? x.id : null} size={96} className="w-10 shrink-0" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{x.title}</span>
+                <span className="block truncate text-muted-foreground">
+                  {[x.album_artist, x.year, plural(x.track_count, 'track')].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {pending ? (
         <p className="text-muted-foreground">Loading tags…</p>
-      ) : tags.isError ? (
-        <p className="text-destructive">{tags.error.message}</p>
+      ) : error ? (
+        <p className="text-destructive">{error.message}</p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {ALBUM_FIELDS.map(([key, text]) => {
+          {fields.map(([key, text]) => {
             const mixed = shared[key] === null
             return (
-              <div key={key} className="flex flex-col gap-1 text-[13px] font-medium">
-                <label htmlFor={`${id}-${key}`}>{text}</label>
+              <div key={key} className="flex min-w-0 flex-col gap-1 text-[13px] font-medium">
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <label htmlFor={`${id}-${key}`}>{text}</label>
+                  {key in apart && (
+                    <span className="rounded bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
+                      Keeps them apart
+                    </span>
+                  )}
+                </span>
                 <TagInput
                   id={`${id}-${key}`}
                   field={key}
-                  value={edits[key] ?? shared[key] ?? ''}
+                  value={valueOf(key)}
                   placeholder={mixed ? 'Mixed' : undefined}
                   onValue={(v) => setEdits({ ...edits, [key]: v })}
                   className="placeholder:text-muted-foreground placeholder:italic"
+                />
+                <Differences
+                  field={text}
+                  found={compare?.differ[key]}
+                  onUse={(v) => setEdits({ ...edits, [key]: v })}
                 />
               </div>
             )
@@ -871,9 +920,16 @@ function AlbumForm({
               <option value="false">No</option>
               <option value="true">Yes</option>
             </Select>
+            <Differences
+              field="Compilation"
+              found={compare?.differ.compilation}
+              onUse={(v) => setCompilation(v === 'Yes')}
+            />
           </div>
           <div className="flex items-center gap-3 sm:col-span-2">
-            <Cover kind="album" id={a?.has_art ? a.id : null} size={96} className="w-16 shrink-0" />
+            {!merging && (
+              <Cover kind="album" id={a?.has_art ? a.id : null} size={96} className="w-16 shrink-0" />
+            )}
             <label className="flex flex-col gap-1 text-[13px] font-medium">
               Album art
               <input
@@ -885,6 +941,12 @@ function AlbumForm({
             </label>
           </div>
         </div>
+      )}
+      {compare?.sameNumbers && (
+        <p className="text-[13px]">
+          Some of these tracks have the same disc and track number. If the albums are the discs of one set,
+          give each its own disc number first, with Edit album; otherwise use Renumber tracks after merging.
+        </p>
       )}
       <ReorganiseBox checked={reorganise} onChange={setReorganise} />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -899,11 +961,60 @@ function AlbumForm({
         >
           More operations…
         </Button>
-        <Button type="submit" disabled={(!ops.length && !file) || create.isPending}>
-          {create.isPending ? 'Preparing…' : 'Apply'}
+        <Button
+          type="submit"
+          disabled={(!ops.length && !file) || create.isPending || pending || unset.length > 0}
+        >
+          {create.isPending ? 'Preparing…' : merging ? 'Merge' : 'Apply'}
         </Button>
       </div>
+      {unset.length > 0 && (
+        <p className="text-[12px] text-muted-foreground">
+          To merge, fill in: {unset.map(([, text]) => text).join(', ')}.
+        </p>
+      )}
     </form>
+  )
+}
+
+/** What each album has for a tag they differ on; a value is a button that uses it for all. */
+function Differences({
+  field,
+  found,
+  onUse,
+}: {
+  field: string
+  found?: Difference[]
+  onUse: (value: string) => void
+}) {
+  if (!found) return null
+  return (
+    <ul aria-label={`${field} per album`} className="flex flex-col gap-1 font-normal">
+      {found.map(({ albums, value, mixed, shownAs }) => {
+        const use = value || shownAs
+        const none = value === null ? `Mixed${mixed ? `: ${mixed}` : ''}` : 'Empty'
+        return (
+          <li key={albums[0]} className="flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 font-mono text-[12px] font-bold">
+              <span className="sr-only">Album </span>
+              {albums.join(', ')}
+            </span>
+            {use ? (
+              <button
+                type="button"
+                className="min-w-0 rounded-sm text-left break-words underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                title={`Use “${use}” for all`}
+                onClick={() => onUse(use)}
+              >
+                {value || `${none} (shown as ${shownAs})`}
+              </button>
+            ) : (
+              <span className="min-w-0 break-words text-muted-foreground italic">{none}</span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
