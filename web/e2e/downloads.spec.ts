@@ -196,6 +196,10 @@ test.describe('the Android app', () => {
     )
     await page.screenshot({ path: 'test-results/screens/android-settings.png' })
 
+    // Google Play limits links to payments outside it (decision 221).
+    await expect(page.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Donate on Ko-fi' })).toHaveCount(0)
+
     // Updates come from Google Play alone (decision 216).
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Version History' }).click()

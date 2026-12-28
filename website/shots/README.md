@@ -17,6 +17,7 @@ node website/shots/readme.mjs                              # the README's pictur
 node website/shots/video-clips.mjs [name...]                # films the phone layout into out/video (needs ffmpeg)
 node website/shots/video.mjs [portrait|landscape]          # cuts it into the 30-second Google Play preview
 node website/shots/video.mjs music                         # after a change to tune.mjs: new music, same pictures
+node website/shots/store.mjs [name...]                      # the Google Play pictures, into out/store
 ```
 
 Check the site after any change to it (start `website` first, port 5190). It fails on a console error, a request to

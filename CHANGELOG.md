@@ -6,6 +6,14 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
+### Changed
+- The Android app no longer has the Donate on Ko-fi button, as Google Play limits links to payments outside it.
+
+### Fixed
+- A colour or style picked right after Krill opens is kept. On a slow connection the server's saved one replaced it.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

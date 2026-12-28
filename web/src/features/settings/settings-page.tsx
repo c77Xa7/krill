@@ -251,11 +251,14 @@ export function SettingsPage() {
           <SettingsGroup title="Feature Requests" sections={['Suggest a Feature']}>
             <RequestSection />
           </SettingsGroup>
-          <Button variant="outline" asChild>
-            <a href="https://ko-fi.com/krillfm" target="_blank" rel="noreferrer">
-              <Coffee aria-hidden="true" /> Donate on Ko-fi
-            </a>
-          </Button>
+          {/* Google Play limits links to payments outside it (decision 221). */}
+          {!isNative() && (
+            <Button variant="outline" asChild>
+              <a href="https://ko-fi.com/krillfm" target="_blank" rel="noreferrer">
+                <Coffee aria-hidden="true" /> Donate on Ko-fi
+              </a>
+            </Button>
+          )}
         </div>
         {/* AGPL section 13: whoever uses a Krill over the network is offered its source. */}
         <p className="mt-6 text-sm text-muted-foreground">
