@@ -5,6 +5,7 @@ from typing import Any
 
 import mutagen
 import pytest
+from httpx import AsyncClient
 from mutagen.id3 import TIT2
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext
 from app.library import jobs as library_jobs
-from app.library.models import Album, LibraryRoot, ScanError, ScanRun, Track
+from app.library import personal
+from app.library.models import (
+    Album,
+    LibraryRoot,
+    ScanError,
+    ScanRun,
+    Track,
+)
 from app.models import Job
 
 NIGHT_SHIFT = "The Synthetics/2021 - Night Shift"
@@ -261,6 +269,46 @@ async def test_rename_and_move_keep_the_track_id(
     assert after[moved_to].album_id == before[moved_from].album_id or after[moved_to].album_id
     count = (await db.execute(select(func.count()).select_from(Track))).scalar_one()
     assert count == len(before)
+
+
+@pytest.mark.parametrize("own", ["nothing", "same rating", "its own rating", "other album"])
+async def test_a_copy_takes_over_when_its_original_goes_later(
+    authed: AsyncClient, db: AsyncSession, root: LibraryRoot, music: Path, own: str
+) -> None:
+    await run_job(db, "scan")
+    await run_job(db, "hash_tracks")
+    was, now = f"{NIGHT_SHIFT}/04 Track 4.mp3", "Elsewhere/04 Track 4.mp3"
+    old_id = (await tracks(db))[was].id
+    await personal.set_in_database(db, old_id, 1, {"rating": 80, "play_count": 3}, source="user")
+    (music / "Elsewhere").mkdir()
+    shutil.copy(music / was, music / now)
+    if own == "other album":
+        f = mutagen.File(music / now, easy=True)
+        assert f is not None
+        f["album"] = "The Best Of"
+        f.save()
+    await run_job(db, "scan")
+    _, copied = await run_job(db, "hash_tracks")
+    assert copied["moved"] == 0  # both are there: two files, two tracks
+    new_id = (await tracks(db))[now].id
+    if "rating" in own:
+        rating = 80 if own == "same rating" else 20
+        await personal.set_in_database(db, new_id, 1, {"rating": rating}, source="user")
+        await db.commit()
+
+    (music / was).unlink()
+    await run_job(db, "scan")
+    _, result = await run_job(db, "hash_tracks")
+
+    after = await tracks(db)
+    if own in ("its own rating", "other album"):
+        assert result["moved"] == 0 and after[now].id == new_id
+        assert after[was].status == "missing"
+        return
+    assert result["moved"] == 1 and was not in after
+    assert after[now].id == old_id and after[now].status == "present"
+    kept = await personal.db_values(db, 1, old_id)
+    assert (kept["rating"], kept["play_count"]) == (80, 3)
 
 
 async def test_cancelled_scan_resumes_where_it_stopped(

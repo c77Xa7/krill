@@ -9,7 +9,7 @@ a crash or a cancel, because a cancelled run is picked up by the next scan of th
 
 Hash: hash the audio stream of tracks whose file changed since their last hash. A new
 track whose hash matches a missing track is a move: the old row takes the new path and
-keeps its ID, and the new row goes.
+keeps its ID, and the new row goes. So is a copy whose original vanished only later.
 """
 
 import asyncio
@@ -20,10 +20,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app import settings_service
 from app.db import get_sessionmaker
@@ -35,6 +36,9 @@ from app.library.models import (
     ChangePlanItem,
     ChangeSet,
     LibraryRoot,
+    PersonalMetadata,
+    PlayEvent,
+    PlaylistEntry,
     ScanError,
     ScanRun,
     Track,
@@ -484,6 +488,10 @@ _FILE_COLUMNS = [
 ]
 
 
+# The same song in the same place on an album: a copy of the file, not the song on another album.
+_SAME_SONG = ("title", "artist", "album", "album_artist", "track_no", "disc_no")
+
+
 async def _merge_move(db: AsyncSession, new: Track, old: Track) -> None:
     data = {name: getattr(new, name) for name in _FILE_COLUMNS}
     # What Krill already did to the file under its new row (auto-organise) stays undoable.
@@ -493,6 +501,52 @@ async def _merge_move(db: AsyncSession, new: Track, old: Track) -> None:
     await db.flush()
     await db.execute(update(Track).where(Track.id == old.id).values(**data, updated_at=func.now()))
     await grouping.regroup(db, [old.id])
+
+
+async def _merge_copied(db: AsyncSession) -> int:
+    """Files that were copied, scanned, and only then deleted from the old place: the copy has a
+    row of its own by then. It takes over the old row when it has the same audio and tags, and
+    nothing of its own that the old row lacks."""
+    old, new = aliased(Track), aliased(Track)
+    mine, theirs = aliased(PersonalMetadata), aliased(PersonalMetadata)
+    knows_more = (
+        select(mine.id)
+        .outerjoin(theirs, and_(theirs.user_id == mine.user_id, theirs.track_id == old.id))
+        .where(
+            mine.track_id == new.id,
+            or_(
+                and_(mine.rating.is_not(None), mine.rating.is_distinct_from(theirs.rating)),
+                and_(mine.loved, func.coalesce(theirs.loved, False).is_(False)),
+                mine.play_count > func.coalesce(theirs.play_count, 0),
+            ),
+        )
+    )
+    pairs = await db.execute(
+        select(old.id, new.id)
+        .join(new, and_(new.audio_hash == old.audio_hash, new.id > old.id))
+        .where(
+            old.status == "missing",
+            new.status == "present",
+            new.hash_mtime == new.mtime,
+            *(getattr(new, c).is_not_distinct_from(getattr(old, c)) for c in _SAME_SONG),
+            ~exists().where(PlaylistEntry.track_id == new.id),
+            ~exists().where(PlayEvent.track_id == new.id),
+            ~knows_more.exists(),
+        )
+        .order_by(old.id, new.id)
+    )
+    used: set[int] = set()
+    merged = 0
+    for old_id, new_id in pairs.all():
+        if old_id in used or new_id in used:
+            continue
+        used |= {old_id, new_id}
+        gone, copy = await db.get(Track, old_id), await db.get(Track, new_id)
+        if gone is not None and copy is not None:
+            await _merge_move(db, copy, gone)
+            merged += 1
+    await db.commit()
+    return merged
 
 
 async def hash_tracks(ctx: JobContext) -> dict[str, Any]:
@@ -557,6 +611,7 @@ async def hash_tracks(ctx: JobContext) -> dict[str, Any]:
             await db.commit()
             db.expunge_all()
             await ctx.progress({"hashed": hashed, "moved": moved})
+        moved += await _merge_copied(db)
     return {"hashed": hashed, "moved": moved, "failed": failed}
 
 

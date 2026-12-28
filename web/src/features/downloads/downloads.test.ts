@@ -86,6 +86,17 @@ describe('rating offline (T11.4)', () => {
     expect(Date.parse(sent.changedAt)).toBeGreaterThanOrEqual(before - 1000)
   })
 
+  it('queues it too when a proxy answers for a server that is down', async () => {
+    const plugin = fakePlugin()
+    for (const status of [502, 503, 504, 521, 530]) {
+      setPersonal.mockRejectedValue(new ApiError(`Request failed (${status}).`, status))
+      expect(await rateTrack(1, { rating: 60 }, plugin, true)).toBe('queued')
+    }
+    setPersonal.mockRejectedValue(new ApiError('Request failed (500).', 500))
+    await expect(rateTrack(1, { rating: 60 }, plugin, true)).rejects.toThrow()
+    expect(plugin.queueChange).toHaveBeenCalledTimes(5)
+  })
+
   it('does not queue what the server refused, or anything in a browser', async () => {
     const plugin = fakePlugin()
     setPersonal.mockRejectedValue(new ApiError('Read-only mode', 409))

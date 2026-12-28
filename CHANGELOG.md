@@ -6,6 +6,15 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-28
+
+### Fixed
+- The Android app asks to show notifications when you download, so newer phones show the progress.
+- A rating given on the phone while the server is down is kept and sent later, also when a service such as Cloudflare answers in the server's place.
+- When a track can't start, the one before it stops, and its time no longer counts towards the new track.
+- A station you start while a track is still loading is no longer stopped by that track.
+- A file copied to a new place, scanned, and only then deleted from the old one keeps its plays, rating and playlists.
+
 ## [0.7.1] - 2026-12-28
 
 ### Changed

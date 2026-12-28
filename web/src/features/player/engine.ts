@@ -172,6 +172,8 @@ export class WebAudioEngine implements Engine {
   private pausedAt = 0
   private timer: number | null = null
   private token = 0
+  /** Whether the track should sound once it is ready: Pause may come while it loads. */
+  private wanted = false
   private volume = 1
   private muted = false
   private cache = new Map<number, Promise<BufferLike>>()
@@ -346,6 +348,7 @@ export class WebAudioEngine implements Engine {
 
   async load(src: EngineSource, { autoplay, startAt = 0 }: { autoplay: boolean; startAt?: number }) {
     const token = ++this.token
+    this.wanted = autoplay
     this.unschedule()
     this.silence(this.cur)
     this.cur = null
@@ -383,7 +386,7 @@ export class WebAudioEngine implements Engine {
       }
     }
     this.cur = v
-    if (autoplay) await this.play()
+    if (this.wanted) await this.play()
     else this.setStatus('paused')
   }
 
@@ -396,11 +399,13 @@ export class WebAudioEngine implements Engine {
   }
 
   async play() {
+    this.wanted = true
     const v = this.cur
     if (!v || this.status === 'playing') return
     const ctx = this.context()
     await ctx.resume().catch(() => undefined)
     if (v !== this.cur) return
+    if (!this.wanted) return this.setStatus('paused')
     if (v.el) {
       try {
         await v.el.play()
@@ -408,6 +413,11 @@ export class WebAudioEngine implements Engine {
         this.setStatus('paused')
         this.emit({ type: 'error', message: 'The browser blocked playback; press play again.' })
         return
+      }
+      if (v !== this.cur) return
+      if (!this.wanted) {
+        v.el.pause()
+        return this.setStatus('paused')
       }
     } else {
       this.startBuffer(v, ctx.currentTime + LEAD, Math.min(this.pausedAt, v.buffer?.duration ?? 0))
@@ -417,6 +427,7 @@ export class WebAudioEngine implements Engine {
   }
 
   pause() {
+    this.wanted = false
     const v = this.cur
     if (!v || this.status !== 'playing') return
     this.pausedAt = this.position

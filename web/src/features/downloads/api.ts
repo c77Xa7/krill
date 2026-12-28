@@ -123,6 +123,10 @@ export function usePending() {
   })
 }
 
+const AWAY = new Set([0, 502, 503, 504])
+/** No answer, or a proxy's in place of the server's (520 to 530 are Cloudflare's). */
+const outOfReach = (status: number) => AWAY.has(status) || (status >= 520 && status <= 530)
+
 /**
  * Rate a track. Without a server on Android the change is queued with the time it was made and
  * sent later; the server keeps a newer change of its own (latest change wins, T11.4).
@@ -138,7 +142,7 @@ export async function rateTrack(
     await setPersonal(trackId, values)
     return 'saved'
   } catch (e) {
-    if (!native || !(e instanceof ApiError) || e.status !== 0) throw e
+    if (!native || !(e instanceof ApiError) || !outOfReach(e.status)) throw e
     await plugin.queueChange({ trackId, values, changedAt: new Date().toISOString() })
     return 'queued'
   }

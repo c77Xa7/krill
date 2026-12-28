@@ -329,6 +329,38 @@ describe.each([
     ])
   })
 
+  it('stops the old track when the next one cannot start, and counts nothing for it', async () => {
+    const { engine, player, api, reports, flush } = setup()
+    await player.playTracks([track(1, 10), track(2, 10)])
+    await flush()
+    api.streamInfo = async () => Promise.reject(new Error('The file is gone.'))
+    player.reloadStreams()
+    const stop = vi.spyOn(engine.engine, 'stop')
+    const going = player.next()
+    engine.emit({ type: 'time', position: 7 }) // the old one, while the link is fetched
+    expect(player.getState().position).toBe(0)
+    await going
+    expect(stop).toHaveBeenCalledOnce()
+    expect(player.getState()).toMatchObject({ status: 'stopped', error: 'The file is gone.' })
+    for (let p = 0; p <= 9; p += 0.25) engine.emit({ type: 'time', position: p })
+    expect(reports.filter(([id]) => id === 2)).toEqual([])
+    api.streamInfo = streamOf
+    await player.play()
+    expect(engine.loads.at(-1)?.src.trackId).toBe(2)
+  })
+
+  it('does not start a track paused while its link was fetched, as a station does', async () => {
+    const { engine, player, flush } = setup()
+    const going = player.playTracks([track(1)])
+    player.pause()
+    expect(player.getState().status).not.toBe('loading')
+    await going
+    await flush()
+    expect(engine.loads).toHaveLength(0)
+    await player.play()
+    expect(engine.loads).toHaveLength(1)
+  })
+
   it('keeps the queue and position across reloads', async () => {
     const first = setup()
     await first.player.playTracks([track(1), track(2)], 1)
@@ -548,6 +580,34 @@ describe('WebAudioEngine', () => {
     await new Promise((r) => setTimeout(r, 0))
     const c = ctx.nodes.at(-1) as FakeNode
     expect(c.started?.when).toBeCloseTo(71.45 + 2.5, 9)
+  })
+
+  it('stays quiet when paused while a track is still loading, until Play', async () => {
+    const ctx = new FakeContext()
+    let arrive: (b: ArrayBuffer) => void = () => {}
+    const engine = new WebAudioEngine({
+      createContext: () => ctx,
+      fetchBytes: () => new Promise<ArrayBuffer>((r) => (arrive = r)),
+      createAudio: () => {
+        throw new Error('not used')
+      },
+      setInterval: () => 1,
+      clearInterval: () => {},
+    })
+    const events: EngineEvent[] = []
+    engine.listen((e) => events.push(e))
+    const src: EngineSource = { key: 'a', trackId: 1, url: 'a', duration: 30, gain: 1 }
+    const loading = engine.load(src, { autoplay: true })
+    await new Promise((r) => setTimeout(r, 0))
+    engine.pause()
+    const bytes = new ArrayBuffer(8)
+    new DataView(bytes).setFloat64(0, 30)
+    arrive(bytes)
+    await loading
+    expect(ctx.nodes.filter((n) => n.started)).toHaveLength(0)
+    expect(events.at(-1)).toEqual({ type: 'status', status: 'paused' })
+    await engine.play()
+    expect(ctx.nodes.filter((n) => n.started)).toHaveLength(1)
   })
 })
 

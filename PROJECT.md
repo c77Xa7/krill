@@ -139,7 +139,7 @@ Either way, the app must not depend on Linux-only behaviour of the music folder:
 - `tags` JSONB column holding every tag read from the file, including custom and multi-value tags, with a GIN index.
 - `audio_hash`: hash of the **audio stream only, excluding tags**, so identity survives tag edits. Used with MusicBrainz recording ID to re-link tracks after renames and moves.
   - Implemented (M1): `md5:` + the MD5 of the first audio stream's packets, copied unchanged by `ffmpeg -map 0:a:0 -c copy -f md5`. Tags, art and container metadata never change it. Computed by the `hash_tracks` background job after each scan, for new and changed files only.
-  - Moves (M1): a vanished file is kept as `status = missing`, never deleted. When a newly indexed file's audio hash matches a missing track, the old row takes the new path and keeps its ID, history and playlist entries.
+  - Moves (M1): a vanished file is kept as `status = missing`, never deleted. When a newly indexed file's audio hash matches a missing track, the old row takes the new path and keeps its ID, history and playlist entries. The same goes for a copy that was indexed before its original vanished, when it has the same audio and tags and no plays, playlists or other rating of its own.
 - Full-text search vector over title, artist, album, album artist, genre.
 
 ### 5.2 Albums

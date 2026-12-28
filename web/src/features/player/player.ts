@@ -99,6 +99,7 @@ export class QueuePlayer implements Player {
   private loadedKey: string | null = null
   private lastSaved = 0
   private prepared = 0
+  private starts = 0
 
   private engine: Engine
   private api: PlayerApi
@@ -217,6 +218,7 @@ export class QueuePlayer implements Player {
   private onEngine(e: EngineEvent) {
     switch (e.type) {
       case 'time': {
+        if (this.loadedKey === null) break
         if (this.tracker?.tick(e.position)) this.report('play', this.tracker)
         this.set({ position: e.position }, Date.now() - this.lastSaved > 5000)
         break
@@ -309,22 +311,28 @@ export class QueuePlayer implements Player {
 
   private async start(queue: Q.QueueState, autoplay: boolean, startAt = 0) {
     const cur = Q.current(queue)
+    const turn = ++this.starts
+    const still = () => turn === this.starts && Q.current(this.state.queue)?.key === cur?.key
+    this.loadedKey = null // what still plays while the new link is fetched is not this track
     this.startTracking(queue)
     this.set({ queue, position: startAt, duration: cur?.track.duration ?? null, error: null })
     if (!cur) {
-      this.loadedKey = null
       this.engine.stop()
       return
     }
     this.set({ status: 'loading' }, false)
     try {
       const { src, info } = await this.source(cur)
-      if (Q.current(this.state.queue)?.key !== cur.key) return
+      if (!still()) return
       this.loadedKey = cur.key
       this.set({ source: info.source, duration: src.duration }, false)
       await this.engine.load(src, { autoplay, startAt })
       this.prepareNext()
     } catch (e) {
+      if (!still()) return
+      this.loadedKey = null
+      this.tracker = null
+      this.engine.stop()
       this.set(
         { status: 'stopped', error: e instanceof Error ? e.message : 'Couldn’t play this track.' },
         false,
@@ -389,6 +397,10 @@ export class QueuePlayer implements Player {
 
   pause() {
     this.engine.pause()
+    if (this.loadedKey === null) {
+      this.starts++ // a track still on its way must not start later, over a station say
+      if (this.state.status === 'loading') this.set({ status: 'paused' }, false)
+    }
     this.persist()
   }
 
