@@ -3,7 +3,8 @@
 `public/` is the whole site: plain files, no build. `functions/api/ios.js` counts the "I want it on iPhone" button and
 needs Cloudflare Pages; on any other host the page says the count can't be read and a vote didn't get through, and
 everything else works.
-`shots/` makes the pictures and checks the pages.
+`shots/` makes the pictures and checks the pages. `demo/` is the live demo behind `public/demo.html`, on a computer of its
+own.
 
 The download buttons open fixed file names in the latest GitHub release: `Krill-Windows-App.exe`, `Krill-Linux.deb`,
 `Krill-Linux.AppImage` and `Krill-Server.zip` (docs/releasing.md). Google Play is a placeholder in `public/index.html`

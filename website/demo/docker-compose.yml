@@ -1,0 +1,43 @@
+# The public demo behind krillfm.cc/demo (README.md). Nothing here touches another Krill on this computer.
+name: krill-demo-public
+
+services:
+  demo:
+    image: ghcr.io/c77xa7/krill:${DEMO_VERSION:-latest}
+    restart: unless-stopped
+    command: ["python", "/demo/gate.py"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://krill:${POSTGRES_PASSWORD:?in .env}@db:5432/demo
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?in .env}
+      DEMO_SITE: ${DEMO_SITE:-https://krillfm.cc}
+      LOG_JSON: "true"
+      TZ: Etc/UTC
+    volumes:
+      - state:/data
+      - ./gate.py:/demo/gate.py:ro
+      - ./line.py:/demo/line.py:ro
+      - ./music:/music:ro
+    ports: ["127.0.0.1:${DEMO_PORT:-4766}:8080"]
+    mem_limit: 900m
+    cpus: 2
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+    depends_on: { db: { condition: service_healthy } }
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    mem_limit: 300m
+    environment: { POSTGRES_USER: krill, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krill"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  state:
+  pgdata:

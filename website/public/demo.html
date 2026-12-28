@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Krill: the live demo</title>
+<meta name="description" content="Try Krill in your browser: a real Krill with five short albums of AI-generated music. No account and nothing to install.">
+<link rel="canonical" href="https://krillfm.cc/demo">
+<meta property="og:title" content="Try Krill in your browser">
+<meta property="og:image" content="https://krillfm.cc/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#C6FF00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+</head>
+<body class="guide demo">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="wordmark" viewBox="15 5 380 135">
+    <path d="M24 14V106M68 44L42 66C36 72 40 78 48 74C70 62 66 106 92 106H104" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(68 44) rotate(-40)">
+      <path d="M20 0H42" stroke="currentColor" stroke-width="10"/>
+      <path d="M45 0H50" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+      <rect class="plug-body" x="-4" y="-13" width="28" height="26" rx="4"/>
+    </g>
+    <path transform="translate(16.73 15.68) scale(.86)" d="M130 38.6V112M130 74C130 52 143 41.15 159.75 41.15C166.5 41.15 172.5 42.6 178 45.4M200 43.25H231.2V107.35M199.1 107.35H263.7M231.2 8.4V24M286.8 13.05H318V107.35M285.9 107.35H350.5M373.6 13.05H404.8V107.35M372.7 107.35H437.3" fill="none" stroke="currentColor" stroke-width="9.3"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="index.html" aria-label="Krill, home page"><svg aria-hidden="true"><use href="#wordmark"/></svg></a>
+  <a class="btn small" href="index.html#get">Get Krill</a>
+</header>
+
+<main id="main">
+<section class="intro">
+  <div class="wrap">
+    <h1>Try Krill in your browser</h1>
+    <p class="lead">This is a real Krill, with five short albums on it. Play them, change their tags, delete a track: you can’t break anything.</p>
+    <div class="panel gate" id="gate" data-state="asking">
+      <div role="status" id="say"><h2>Checking the demo</h2><p>One moment.</p></div>
+      <div class="btns"><button class="btn dark" type="button" id="go" hidden>Start the demo</button><button class="btn" type="button" id="stop" hidden>Leave the queue</button></div>
+      <noscript><p>The demo needs JavaScript.</p></noscript>
+    </div>
+  </div>
+</section>
+
+<section class="text">
+<div class="wrap">
+<h2>Good to know</h2>
+<ul>
+  <li><strong>The music is AI-generated.</strong> It was made by a computer for this demo, and the artists and albums are made up.</li>
+  <li><strong>One visitor at a time.</strong> If someone is in, you join a queue. A visit lasts ten minutes at most.</li>
+  <li><strong>Nothing is kept.</strong> When you leave, the demo goes back to how it was, for the next visitor.</li>
+  <li><strong>It isn’t always up.</strong> The demo runs on one ordinary computer. If that is off, this page tells you.</li>
+</ul>
+<h2>Three things to try</h2>
+<ul>
+  <li>Open <em>Night Bus Physics</em>. Its tracks disagree on the year and the genre. Put them right with Edit album.</li>
+  <li>Press Play on an album, then open Now Playing.</li>
+  <li>Open Settings and give Krill your own colours.</li>
+</ul>
+<p>The assistant, scrobbling, new profiles and public links are switched off here. They work in your own Krill: <a href="install.html">install it step by step</a>.</p>
+</div>
+</section>
+</main>
+
+<div class="visit" id="visit" hidden>
+  <div class="visit-bar">
+    <strong>Krill demo</strong><span class="ai">AI-generated music</span><span id="left"></span>
+    <button class="btn small" type="button" id="leave">Leave</button>
+  </div>
+  <div class="visit-down" id="down" role="alert" hidden><strong>The demo isn’t answering.</strong> The computer it runs on may have gone off. Trying again…</div>
+  <iframe id="krill" title="Krill demo" allow="autoplay; fullscreen; clipboard-write"></iframe>
+</div>
+
+<footer>
+  <div class="wrap">
+    <nav class="foot" aria-label="Footer"><a href="index.html">Krill</a><a href="install.html">Install guide</a><a href="https://github.com/c77Xa7/krill">GitHub</a><a href="privacy.html">Privacy</a></nav>
+  </div>
+</footer>
+</body>
+</html>

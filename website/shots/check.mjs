@@ -50,8 +50,22 @@ await Promise.all([[1440, 900], [820, 1100], [390, 844]].map(async ([width, heig
   await g.goto('http://127.0.0.1:5190/privacy.html'); await g.waitForTimeout(500); await g.screenshot({ path: `${OUT}${width}-privacy.png`, fullPage: true })
   assert.ok(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll in the policy at ${width}`)
   const axe3 = await new AxeBuilder({ page: g }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
-  const bad = [...axe.violations, ...axe2.violations, ...axe3.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + (n.any[0]?.message ?? '')).slice(0, 4).join(' | ')}`)
-  assert.deepEqual(errors.filter((e) => !/503/.test(e)), [], `errors at ${width}`); assert.deepEqual(bad, [], `axe at ${width}`)
+  // The demo page, against a pretended gate: down, free, in the queue, inside, gone quiet, and out again
+  const d = await ctx.newPage(), said = () => d.textContent('#say h2'), says = (t) => d.waitForFunction((x) => document.querySelector('#say h2').textContent === x, t, { timeout: 15000 }), axes = []
+  let gate = null
+  d.on('pageerror', (e) => errors.push(String(e)))
+  await ctx.route('http://127.0.0.1:4766/**', (r) => (!gate ? r.abort() : /enter/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Krill</title><p>Krill' }) : r.fulfill({ json: gate, headers: { 'access-control-allow-origin': '*' } })))
+  const look = async (name) => { await d.screenshot({ path: `${OUT}${width}-demo-${name}.png` }); assert.ok(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll in the demo page at ${width}`); axes.push(...(await new AxeBuilder({ page: d }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations) }
+  await d.goto('http://127.0.0.1:5190/demo.html'); await says('The demo is down right now'); await look('down')
+  gate = { state: 'out', busy: true, waiting: 1 }; await says('Someone is trying it now')
+  gate = { state: 'out', busy: false, waiting: 0 }; await says('The demo is ready'); await look('free')
+  gate = { ticket: 't', state: 'waiting', place: 2, wait: 700 }; await d.click('#go'); await says('You’re number 2 in the queue'); await look('queue')
+  gate = { state: 'in', left: 600 }; await d.waitForSelector('#visit:not([hidden])'); await d.waitForFunction(() => /left/.test(document.querySelector('#left').textContent)); await look('in')
+  gate = null; await d.waitForSelector('#down:not([hidden])', { timeout: 20000 }); await look('lost')
+  gate = { state: 'out', busy: false, waiting: 0 }; await says('Your visit is over'); assert.ok(await d.isHidden('#visit'))
+  gate = { ticket: 'u', state: 'in', left: 600 }; await d.click('#go'); await d.click('#leave'); assert.equal(await said(), 'Thanks for trying Krill')
+  const bad = [...axe.violations, ...axe2.violations, ...axe3.violations, ...axes].map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + (n.any[0]?.message ?? '')).slice(0, 4).join(' | ')}`)
+  assert.deepEqual(errors.filter((e) => !/503|4766|ERR_FAILED/.test(e)), [], `errors at ${width}`); assert.deepEqual(bad, [], `axe at ${width}`)
   console.log(width, 'ok', total)
 }))
 // The opening, frame by frame, and the picture shown when the address is shared

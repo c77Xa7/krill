@@ -37,3 +37,6 @@ data/
 backups/
 scale-library/
 .wrangler/
+
+# The public demo's music and passwords (website/demo)
+website/demo/music/

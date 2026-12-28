@@ -31,7 +31,7 @@ apps/android/        Not in this repo (git-ignored): the Android app's own priva
 apps/windows/        Tauri project for Windows and Linux (Rust in src-tauri/)
 docs/                Design and user docs
 scripts/             Dev tooling
-website/             krillfm.cc: public/ is the whole static site, functions/ its one counter, shots/ makes and checks its pictures
+website/             krillfm.cc: public/ is the whole static site, functions/ its one counter, shots/ makes and checks its pictures, demo/ is the live demo
 ```
 
 ## Commands
@@ -64,6 +64,7 @@ uv run krill restore <file> [--yes]                # api and worker stopped; sav
 python -m http.server 5190 --bind 127.0.0.1 --directory website/public
 node website/shots/check.mjs                       # controls, axe, sideways scroll; rewrites the share picture
 node --test website/ios.test.mjs website/request.test.mjs   # the Cloudflare Pages Functions: iPhone counter, feature requests
+python -m unittest website/demo/line_test.py       # the live demo's queue (website/demo/README.md)
 npx wrangler pages deploy --project-name krillfm --branch main   # from website/: put the site online (website/README.md)
 
 # Frontend (from web/; `pnpm dev` proxies /api and /rest to 127.0.0.1:4747)

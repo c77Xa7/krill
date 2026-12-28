@@ -325,3 +325,19 @@ progress { appearance: none; display: block; width: 100%; height: 1.5rem; margin
   .see { width: 8.5cm; margin-left: 2rem } .frame { width: 6.5cm; box-shadow: none } .body { min-height: 0 } .files { min-height: 13rem }
   .after div { padding: .5rem 0; border: 0 } .qa { margin-top: 1rem } .qa summary { padding: .5rem 1rem 0; font-size: 13pt } .qa p { padding: .2rem 1rem .6rem }
 }
+
+/* The live demo (demo.html) */
+.gate { padding: clamp(1.25rem, 3vw, 2rem); max-width: 46rem }
+.gate h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); margin: 0 } .gate p { margin-top: .75rem }
+.gate .btns:has(.btn:not([hidden])) { margin-top: 1.5rem }
+.gate [hidden], .visit[hidden], .visit-down[hidden] { display: none }
+.gate[data-state=down] { background: var(--ink); color: #fff; box-shadow: 12px 12px 0 var(--pink) }
+.gate[data-state=turn], .gate[data-state=waiting] { background: var(--yellow) }
+.visiting { overflow: hidden }
+.visit { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--ink) }
+.visit iframe { flex: 1; width: 100%; border: 0 }
+.visit-bar { display: flex; align-items: center; gap: .4rem 1rem; padding: .4rem clamp(.6rem, 2vw, 1rem); background: var(--yellow); border-bottom: var(--line); font-size: .9375rem; line-height: 1.2 }
+.visit-bar .btn { margin-left: auto; min-height: 2.25rem; padding: .3rem 1rem; font-size: .9375rem; box-shadow: 3px 3px 0 var(--ink) }
+#left { font-variant-numeric: tabular-nums; white-space: nowrap }
+.visit-down { padding: .7rem 1rem; background: var(--ink); color: #fff; border-bottom: 3px solid var(--pink); font-size: 1rem }
+@media (max-width: 40rem) { .gate, .gate[data-state=down] { box-shadow: 7px 7px 0 var(--ink) } .gate[data-state=down] { box-shadow: 7px 7px 0 var(--pink) } .visit-bar { gap: .3rem .7rem; font-size: .8125rem } }

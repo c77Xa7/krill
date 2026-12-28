@@ -14,6 +14,7 @@
   <b><a href="#what-it-does">Features</a></b> ·
   <b><a href="#platforms">Platforms</a></b> ·
   <b><a href="#documentation">Docs</a></b> ·
+  <b><a href="https://krillfm.cc/demo">Live demo</a></b> ·
   <b><a href="https://krillfm.cc">krillfm.cc</a></b> ·
   <b><a href="https://ko-fi.com/krillfm">Donate</a></b>
 </p>
