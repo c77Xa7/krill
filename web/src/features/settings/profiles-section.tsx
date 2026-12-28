@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fingerprint, KeyRound, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import type { Schemas } from '@krill/api-client'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
-import { call } from '@/features/auth/api'
+import { call, deleteMyProfile } from '@/features/auth/api'
 import { FormError, FormField } from '@/features/auth/form-field'
 import {
   SIGN_IN,
@@ -58,6 +59,7 @@ export function SignInSection() {
   const mine = profiles.data?.find((p) => p.id === me?.id)
   const [changing, setChanging] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   return (
     <Section
       title="Your Sign-In"
@@ -81,11 +83,118 @@ export function SignInSection() {
             </Button>
           </div>
           {mine.sign_in !== 'none' && <Biometrics profile={mine} />}
+          <div>
+            <Button variant="outline" onClick={() => setDeleting(true)}>
+              <Trash2 aria-hidden="true" /> Delete my profile
+            </Button>
+          </div>
         </>
       )}
       {mine && renaming && <RenameDialog profile={mine} onClose={() => setRenaming(false)} />}
       {mine && changing && <SignInDialog profile={mine} own onClose={() => setChanging(false)} />}
+      {mine && deleting && (
+        <DeleteDialog profile={mine} all={profiles.data ?? []} onClose={() => setDeleting(false)} />
+      )}
     </Section>
+  )
+}
+
+/** Deleting the signed-in profile (decision 223). An owner hands the server over, or is the last. */
+function DeleteDialog({ profile, all, onClose }: { profile: Profile; all: Profile[]; onClose: () => void }) {
+  const navigate = useNavigate()
+  const id = useId()
+  const [current, setCurrent] = useState('')
+  const [heir, setHeir] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const others = all.filter((p) => p.id !== profile.id)
+  const heirs = others.filter((p) => p.sign_in !== 'none')
+  const handsOver = profile.is_owner && others.length > 0
+  const last = profile.is_owner && others.length === 0
+  const asks = profile.sign_in !== 'none'
+  const remove = useMutation({
+    mutationFn: () => deleteMyProfile(asks ? current : null, handsOver ? Number(heir) : null),
+    onSuccess: () => {
+      forgetBiometrics(profile.id)
+      toast.success('Your profile is deleted')
+      navigate(last ? '/setup' : '/login', { replace: true, state: { signedOut: true } })
+    },
+    onError: (e) => setError(e.message),
+  })
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const problem =
+      handsOver && !heir
+        ? 'Choose who becomes the owner.'
+        : asks && !current
+          ? `Enter your ${profile.sign_in === 'pin' ? 'PIN' : 'password'}.`
+          : null
+    setError(problem)
+    if (!problem) remove.mutate()
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogTitle>Delete My Profile</DialogTitle>
+        <DialogDescription>
+          Deletes “{profile.username}” from this server, with its playlists, ratings, history, stations, mixes
+          and chats. This can’t be undone.
+        </DialogDescription>
+        <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+          <ul className="grid list-disc gap-1 pl-5 text-sm">
+            <li>Music files stay as they are, with any tags and ratings saved in them.</li>
+            <li>Downloads in the Android app are removed from this device.</li>
+            <li>Backups of the server made before now still hold the profile.</li>
+            {last && (
+              <li>
+                You’re the only one here. The library and the server’s settings stay, and the next person to
+                open Krill needs the setup code from the server’s log.
+              </li>
+            )}
+          </ul>
+          <FormError message={error} />
+          {handsOver && (
+            <div className="grid gap-1.5 text-sm">
+              <label htmlFor={id} className="font-medium">
+                New owner
+              </label>
+              <Select
+                id={id}
+                value={heir}
+                aria-describedby={`${id}-what`}
+                onChange={(e) => setHeir(e.target.value)}
+              >
+                <option value="">Choose a profile</option>
+                {heirs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.username}
+                  </option>
+                ))}
+              </Select>
+              <p id={`${id}-what`} className="text-muted-foreground">
+                {heirs.length > 0
+                  ? 'They get the server’s folders, settings and backups, and may do everything.'
+                  : 'The owner needs a password or PIN. Give one of the other profiles a sign-in first.'}
+              </p>
+            </div>
+          )}
+          {asks && (
+            <FormField
+              label={profile.sign_in === 'pin' ? 'Current PIN' : 'Current password'}
+              type="password"
+              autoComplete="current-password"
+              inputMode={profile.sign_in === 'pin' ? 'numeric' : undefined}
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+            />
+          )}
+          <DialogButtons
+            label={remove.isPending ? 'Deleting…' : 'Delete my profile'}
+            busy={remove.isPending}
+            destructive
+          />
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -220,7 +329,15 @@ function SignInDialog({ profile, own, onClose }: { profile: Profile; own?: boole
   )
 }
 
-function DialogButtons({ label, busy }: { label: string; busy: boolean }) {
+function DialogButtons({
+  label,
+  busy,
+  destructive,
+}: {
+  label: string
+  busy: boolean
+  destructive?: boolean
+}) {
   return (
     <div className="flex justify-end gap-2">
       <DialogClose asChild>
@@ -228,7 +345,7 @@ function DialogButtons({ label, busy }: { label: string; busy: boolean }) {
           Cancel
         </Button>
       </DialogClose>
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" variant={destructive ? 'destructive' : undefined} disabled={busy}>
         {label}
       </Button>
     </div>

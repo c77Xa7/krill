@@ -266,6 +266,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/profiles/me/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Delete My Profile
+     * @description Delete your own profile, as DELETE does. An owner says who takes over; one who is alone
+     *     leaves a server that waits for its next owner, with its library, settings and history.
+     */
+    post: operations["delete_my_profile"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/profiles/{user_id}/biometrics": {
     parameters: {
       query?: never;
@@ -4421,6 +4442,19 @@ export interface components {
       track_ids: number[];
       prefs: components["schemas"]["ClientPrefs"];
     };
+    /** DeleteMine */
+    DeleteMine: {
+      /**
+       * Current
+       * @description Your password or PIN, if you have one
+       */
+      current?: string | null;
+      /**
+       * New Owner Id
+       * @description Who becomes the owner; needed when the owner is not alone
+       */
+      new_owner_id?: number | null;
+    };
     /** DeleteRequest */
     DeleteRequest: {
       target: components["schemas"]["Target"];
@@ -8268,6 +8302,37 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ProfileOut"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_my_profile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeleteMine"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

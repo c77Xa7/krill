@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Krill",
-    "version": "0.2.0"
+    "version": "0.7.2"
   },
   "paths": {
     "/api/health": {
@@ -587,6 +587,44 @@
             }
           }
         }
+      }
+    },
+    "/api/profiles/me/delete": {
+      "post": {
+        "tags": ["profiles"],
+        "summary": "Delete My Profile",
+        "description": "Delete your own profile, as DELETE does. An owner says who takes over; one who is alone\nleaves a server that waits for its next owner, with its library, settings and history.",
+        "operationId": "delete_my_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/profiles/{user_id}/biometrics": {
@@ -12091,6 +12129,37 @@
         "type": "object",
         "required": ["track_ids", "prefs"],
         "title": "DecisionsRequest"
+      },
+      "DeleteMine": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current",
+            "description": "Your password or PIN, if you have one"
+          },
+          "new_owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Owner Id",
+            "description": "Who becomes the owner; needed when the owner is not alone"
+          }
+        },
+        "type": "object",
+        "title": "DeleteMine"
       },
       "DeleteRequest": {
         "properties": {

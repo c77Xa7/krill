@@ -17,6 +17,7 @@ from app.auth.security import (
     new_token,
 )
 from app.config import get_settings
+from app.library.models import ChangePlan, Picture
 from app.models import AuthToken, BiometricKey, Setting, User
 from app.subsonic.models import SubsonicCredential
 
@@ -75,8 +76,13 @@ async def user_count(db: AsyncSession) -> int:
     return (await db.execute(select(func.count()).select_from(User))).scalar_one()
 
 
-async def create_owner(db: AsyncSession, username: str, password: str, code: str) -> User:
+async def lock_users(db: AsyncSession) -> None:
+    """Until the commit nobody else adds or removes a user, so there is one owner, or no user."""
     await db.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _SETUP_LOCK_ID})
+
+
+async def create_owner(db: AsyncSession, username: str, password: str, code: str) -> User:
+    await lock_users(db)
     if await user_count(db) > 0:
         raise SetupAlreadyDone
     typed = "".join(c for c in code.upper() if c.isalnum())
@@ -90,6 +96,8 @@ async def create_owner(db: AsyncSession, username: str, password: str, code: str
     )
     db.add(user)
     await db.flush()
+    for table in (ChangePlan, Picture):  # left by an owner who deleted their profile
+        await db.execute(update(table).where(table.user_id.is_(None)).values(user_id=user.id))
     return user
 
 

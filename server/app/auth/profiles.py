@@ -1,6 +1,6 @@
 """Profiles: who uses this server, how each signs in and what they may do (PROJECT.md decision
 191). The first account is the owner; only the owner adds and removes profiles, decides what they
-may do, and lets one in without a sign-in."""
+may do, and lets one in without a sign-in. Everyone may delete their own (decision 223)."""
 
 import logging
 from datetime import datetime
@@ -16,8 +16,9 @@ from app.auth.access import Access
 from app.auth.deps import CurrentAuth, DbSession, too_many
 from app.auth.schemas import USERNAME
 from app.auth.security import hash_password
-from app.library.models import ChangePlan, ImportRun
-from app.models import AuthToken, BiometricKey, User
+from app.library import musicbee
+from app.library.models import ChangePlan, ChangeSet, ImportRun, Picture
+from app.models import AuthToken, BiometricKey, Job, User
 from app.subsonic.models import SubsonicCredential
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"])
@@ -69,6 +70,15 @@ class ProfileChange(BaseModel):
 
     username: Username | None = None
     access: Access | None = None
+
+
+class DeleteMine(BaseModel):
+    current: str | None = Field(
+        default=None, max_length=1024, description="Your password or PIN, if you have one"
+    )
+    new_owner_id: int | None = Field(
+        default=None, description="Who becomes the owner; needed when the owner is not alone"
+    )
 
 
 class BiometricIn(BaseModel):
@@ -146,6 +156,7 @@ async def _free(db: AsyncSession, name: str, but: int | None = None) -> None:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_profile(body: ProfileCreate, auth: CurrentAuth, db: DbSession) -> ProfileOut:
+    await _locked(db, auth[0].id)
     _owner_only(auth[0])
     name = service.normalise_username(body.username)
     if await service.user_count(db) >= MAX_PROFILES:
@@ -183,6 +194,19 @@ async def change_profile(
     return (await _out(db, [user]))[0]
 
 
+async def _check_own(db: AsyncSession, me: User, secret: str | None, request: Request) -> None:
+    """Refuse unless this is the user's own password or PIN, or they have none. Commits."""
+    if me.sign_in == "none":
+        return
+    limiter = request.app.state.login_limiter
+    try:
+        ok = await service.check_secret(db, me, secret or "", limiter, f"change {me.id}")
+    except service.TooMany as e:
+        raise too_many(e.wait) from None
+    if not ok:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That is not your current password or PIN.")
+
+
 @router.put("/{user_id}/sign-in")
 async def change_sign_in(
     user_id: int, body: SignInChange, request: Request, auth: CurrentAuth, db: DbSession
@@ -194,18 +218,8 @@ async def change_sign_in(
     if body.sign_in == "none":
         _owner_only(me)
     new = _hash(body)
-    if user.id == me.id and user.sign_in != "none":
-        limiter = request.app.state.login_limiter
-        try:
-            ok = await service.check_secret(
-                db, user, body.current or "", limiter, f"change {user.id}"
-            )
-        except service.TooMany as e:
-            raise too_many(e.wait) from None
-        if not ok:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "That is not your current password or PIN."
-            )
+    if user.id == me.id:
+        await _check_own(db, user, body.current, request)
     if user.sign_in == "none":  # anyone could have made these
         await db.execute(delete(SubsonicCredential).where(SubsonicCredential.user_id == user.id))
     user.password_hash = new
@@ -230,15 +244,80 @@ async def change_sign_in(
 async def delete_profile(user_id: int, auth: CurrentAuth, db: DbSession) -> None:
     """Remove a profile with its playlists, ratings, history, stations, mixes and chats. Changes
     it made to files stay in the history, and the owner can still undo them."""
+    await _locked(db, auth[0].id)
     _owner_only(auth[0])
-    user = await _get(db, auth[0], user_id)
+    user = await _locked(db, user_id)
     if user.is_owner:
         raise HTTPException(status.HTTP_409_CONFLICT, "The owner cannot be removed.")
-    for table in (ChangePlan, ImportRun):
-        await db.execute(update(table).where(table.user_id == user.id).values(user_id=auth[0].id))
-    await db.execute(delete(User).where(User.id == user.id))
+    await _erase(db, user, auth[0].id)
+
+
+@router.post("/me/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_my_profile(
+    body: DeleteMine, request: Request, auth: CurrentAuth, db: DbSession
+) -> None:
+    """Delete your own profile, as DELETE does. An owner says who takes over; one who is alone
+    leaves a server that waits for its next owner, with its library, settings and history."""
+    me = auth[0]
+    await _check_own(db, me, body.current, request)
+    await _locked(db, me.id)
+    if not me.is_owner:
+        owner = await db.scalar(select(User.id).where(User.is_owner))
+        return await _erase(db, me, owner)
+    if await service.user_count(db) == 1:
+        await _erase(db, me, None)
+        log.warning("No account left. Create one with this setup code: %s", service.setup_code())
+        return
+    if body.new_owner_id is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Choose who becomes the owner first.")
+    heir = None if body.new_owner_id == me.id else await db.get(User, body.new_owner_id)
+    if heir is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That profile is no longer there.")
+    if heir.sign_in == "none":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Give “{heir.username}” a password or PIN first."
+        )
+    heir.is_owner, heir.access = True, "delete"
+    await _erase(db, me, heir.id)
+
+
+async def _locked(db: AsyncSession, user_id: int) -> User:
+    """The user as they are now, with nobody added, removed or made owner until the commit."""
+    await service.lock_users(db)
+    now = select(User).where(User.id == user_id).execution_options(populate_existing=True)
+    user = await db.scalar(now)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
+    return user
+
+
+async def _erase(db: AsyncSession, user: User, heir: int | None) -> None:
+    """Delete a user with everything that is theirs; `heir` keeps what belongs to the server."""
+    uid = user.id
+    if await db.scalar(
+        select(Job.id).where(Job.user_id == uid, Job.status.in_(("queued", "running"))).limit(1)
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Krill is still working for “{user.username}”. Try again when it is done.",
+        )
+    await db.execute(update(ChangePlan).where(ChangePlan.user_id == uid).values(user_id=heir))
+    if user.is_owner:  # pictures of artists and labels are kept as the owner's, for everyone
+        shared = Picture.kind != "playlist"
+        await db.execute(delete(Picture).where(Picture.user_id == heir, shared))
+        await db.execute(update(Picture).where(Picture.user_id == uid, shared).values(user_id=heir))
+    # Ratings and plays that never went into a file say something about them, and undoing one
+    # would give it to the owner.
+    await db.execute(
+        delete(ChangeSet).where(ChangeSet.user_id == uid, ChangeSet.size_after.is_(None))
+    )
+    runs = list((await db.execute(select(ImportRun).where(ImportRun.user_id == uid))).scalars())
+    uploads = [musicbee.file_path(r) for r in runs]
+    await db.execute(delete(User).where(User.id == uid))
     await db.commit()
-    log.info("profile %s removed", user_id)
+    for path in uploads:
+        path.unlink(missing_ok=True)
+    log.info("profile %s removed", uid)
 
 
 @router.post("/{user_id}/biometrics", status_code=status.HTTP_201_CREATED)

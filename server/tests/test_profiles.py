@@ -17,8 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import settings_service
 from app.auth import access, biometrics
 from app.auth.security import Challenges, LoginRateLimiter
-from app.library import personal, plays, writer
-from app.library.models import ChangePlan, ChangeSet, Playlist, Track
+from app.auth.service import setup_code
+from app.library import musicbee, personal, plays, writer
+from app.library.models import ChangePlan, ChangeSet, ImportRun, Picture, Playlist, Track
 from app.main import create_app
 from app.models import Job, User
 from tests.conftest import pick
@@ -184,6 +185,101 @@ async def test_deleting_a_profile(authed: AsyncClient, db: AsyncSession) -> None
     assert plan.user_id == 1  # the owner can still undo it
 
 
+async def _delete_me(client: AsyncClient, headers: dict[str, str], **body: Any) -> Response:
+    return await client.post("/api/profiles/me/delete", json=body, headers=headers)
+
+
+def _picture(user_id: int, kind: str) -> Picture:
+    return Picture(
+        user_id=user_id, kind=kind, name_key="x", mime="image/png", data=b"x", source="upload"
+    )
+
+
+async def test_deleting_your_own_profile(
+    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
+) -> None:
+    kid = await _add(authed, "kid", "pin", "0420")
+    headers = await _token(authed, "kid", "0420")
+    track = next(iter(scanned.values()))
+    db.add(Playlist(user_id=kid["id"], name="Theirs", kind="manual"))
+    db.add(ChangePlan(user_id=kid["id"], source="batch", title="Edits", status="applied"))
+    await personal.set_in_database(db, track.id, kid["id"], {"rating": 80}, source="user")
+    db.add(Job(type="releases", user_id=kid["id"], status="running"))
+    await db.commit()
+
+    assert (await _delete_me(authed, headers)).status_code == 403
+    assert (await _delete_me(authed, headers, current="9999")).status_code == 403
+    busy = await _delete_me(authed, headers, current="0420")
+    assert busy.status_code == 409 and "still working" in busy.json()["detail"]
+    await db.execute(update(Job).values(status="done"))
+    await db.commit()
+    assert (await _delete_me(authed, headers, current="0420")).status_code == 204
+
+    assert (await authed.get("/api/auth/me", headers=headers)).status_code == 401
+    assert (await _login(authed, "kid", "0420")).status_code == 401
+    db.expire_all()
+    for table in (Playlist, ChangeSet):
+        assert (await db.execute(select(table))).first() is None
+    assert (await db.execute(select(ChangePlan.user_id))).scalar_one() == 1
+    assert [u.username for u in (await db.execute(select(User))).scalars()] == ["owner"]
+
+
+async def test_an_owner_hands_over(authed: AsyncClient, db: AsyncSession) -> None:
+    owner = {"Authorization": authed.headers["Authorization"]}
+    kid, guest = await _add(authed, "kid", "pin", "0420"), await _add(authed, "guest", "none")
+    db.add_all([_picture(1, "artist"), _picture(1, "playlist"), _picture(kid["id"], "playlist")])
+    await db.commit()
+    for heir, says in [(None, "Choose"), (1, "no longer"), (99, "no longer"), (guest["id"], "PIN")]:
+        r = await _delete_me(authed, owner, current=PASSWORD, new_owner_id=heir)
+        assert r.status_code == 409 and says in r.json()["detail"]
+    r = await _delete_me(authed, owner, current=PASSWORD, new_owner_id=kid["id"])
+    assert r.status_code == 204
+
+    me = await authed.get("/api/auth/me", headers=await _token(authed, "kid", "0420"))
+    assert (me.json()["is_owner"], me.json()["access"]) == (True, "delete")
+    assert not (await authed.get("/api/auth/status")).json()["setup_required"]
+    kept = (await db.execute(select(Picture.user_id, Picture.kind))).all()
+    assert sorted(map(tuple, kept)) == [(kid["id"], "artist"), (kid["id"], "playlist")]
+
+
+async def test_the_last_one_out_leaves_the_library(
+    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
+) -> None:
+    track = pick(scanned, "mp3")
+    edited = await writer.write_tags(db, track, {"title": ["New"]}, source="user", user_id=1)
+    edit_id = edited.change_set.id
+    db.add(ChangePlan(user_id=1, source="batch", title="Edits", status="applied"))
+    db.add_all([_picture(1, "artist"), _picture(1, "playlist")])
+    upload = ImportRun(user_id=1, file_name=musicbee.new_file_name())
+    db.add(upload)
+    await db.commit()
+    path = musicbee.file_path(upload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("<plist/>")
+    r = await _delete_me(authed, {}, current=PASSWORD)
+    assert r.status_code == 204, r.text
+
+    assert not path.exists()
+    assert (await authed.get("/api/auth/status")).json()["setup_required"]
+    wrong = {"username": "next", "password": PASSWORD, "setup_code": "AAAA-AAAA"}
+    assert (await authed.post("/api/auth/setup", json=wrong)).status_code == 403
+    right = await authed.post("/api/auth/setup", json={**wrong, "setup_code": setup_code()})
+    assert right.status_code == 201
+
+    db.expire_all()
+    new = (await db.execute(select(User))).scalar_one()
+    assert new.is_owner and new.id != 1
+    assert (await db.execute(select(ChangePlan.user_id))).scalar_one() == new.id
+    assert [(p.user_id, p.kind) for p in (await db.execute(select(Picture))).scalars()] == [
+        (new.id, "artist")
+    ]
+    assert len((await db.execute(select(Track.id))).all()) == len(scanned)
+    history = await authed.post(
+        f"/api/change-sets/{edit_id}/undo", headers=_auth(right.json()["token"])
+    )
+    assert history.status_code in (200, 202)  # the next owner can still undo the edit
+
+
 # --- what a profile may do ---------------------------------------------------------------
 
 # Everything a read only profile can change. A new endpoint that changes something is the owner's
@@ -233,6 +329,7 @@ OWN = {
     "POST /api/mixes/lookup",
     "POST /api/playlist-folders",
     "POST /api/playlists",
+    "POST /api/profiles/me/delete",
     "POST /api/playlists/import-m3u",
     "POST /api/playlists/{playlist_id}/tracks",
     "POST /api/playlists/{playlist_id}/tracks/check",

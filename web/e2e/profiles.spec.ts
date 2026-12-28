@@ -124,6 +124,23 @@ test('a profile with a PIN and biometrics, and one without a sign-in', async ({
     await expect(page.getByRole('link', { name: /^History/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Backups and Logs/ })).toBeHidden()
     await page.screenshot({ path: `${SHOT}/settings-editor.png` })
+
+    // Anyone can delete their own profile.
+    await page.getByRole('button', { name: /^Profiles and Sign-In/ }).click()
+    await group.getByRole('button', { name: 'Delete my profile' }).click()
+    const gone = page.getByRole('dialog', { name: 'Delete My Profile' })
+    await gone.getByLabel('Current PIN').fill('9999')
+    await gone.getByRole('button', { name: 'Delete my profile' }).click()
+    await expect(gone.getByRole('alert')).toContainText('not your current password or PIN')
+    await page.screenshot({ path: `${SHOT}/profile-delete.png` })
+    expect(await axe(page)).toEqual([])
+    await gone.getByLabel('Current PIN').fill('0420')
+    await gone.getByRole('button', { name: 'Delete my profile' }).click()
+    await expect(page).toHaveURL(/login/)
+    await page.getByLabel('Username').fill('e2e-kid')
+    await page.getByLabel('Password or PIN').fill('0420')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('alert')).toHaveText('Incorrect username, password or PIN.')
   } finally {
     const all = (await (await request.get('/api/profiles', { headers })).json()) as {
       id: number

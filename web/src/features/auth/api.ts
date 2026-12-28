@@ -171,6 +171,25 @@ export async function logout() {
   }
 }
 
+/** Delete the signed-in profile for good, and what this app keeps of it (decision 223). An owner who
+ * is not alone says who becomes the owner. */
+export async function deleteMyProfile(current: string | null, newOwner: number | null) {
+  try {
+    await call(getClient().POST('/api/profiles/me/delete', { body: { current, new_owner_id: newOwner } }))
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405))
+      throw new Error('This server is too old for that. Update it to Krill 0.7.3 or later first.', {
+        cause: e,
+      })
+    throw e
+  }
+  try {
+    await leaveServer(true)
+  } finally {
+    tokenStore.set(null)
+  }
+}
+
 export async function me() {
   const user = await call(getClient().GET('/api/auth/me'))
   profileStore.set(user)

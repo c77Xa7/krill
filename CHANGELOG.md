@@ -6,6 +6,11 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-28
+
+### Added
+- **Delete my profile** in Settings, under Profiles and Sign-In: anyone can delete their own profile with its playlists, ratings and history. An owner chooses who takes over; the last one leaves the library and settings for the next owner, who needs the setup code. Music files are never touched.
+
 ## [0.7.2] - 2026-12-28
 
 ### Fixed

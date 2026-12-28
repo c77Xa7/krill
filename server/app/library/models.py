@@ -333,7 +333,10 @@ class ChangePlan(Base):
     __tablename__ = "change_plans"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # NULL while the server has no owner: the next one takes it over (decision 223).
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     # batch | organiser | art | musicbrainz | health | import | assistant
     source: Mapped[str] = mapped_column(String(16))
     title: Mapped[str] = mapped_column(Text)
@@ -534,7 +537,8 @@ class Picture(Base):
     __table_args__ = (UniqueConstraint("user_id", "kind", "name_key"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # NULL as in ChangePlan, for pictures of artists and labels.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))  # "artist", "label" or "playlist"
     # grouping.norm(name): case- and space-folded, as artists and labels are grouped. A playlist's
     # is its ID, so a rename keeps the picture.
