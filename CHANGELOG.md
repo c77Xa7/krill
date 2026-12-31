@@ -6,6 +6,17 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-31
+
+### Fixed
+- A cover whose request got lost on the way is asked for again, instead of staying blank until you leave the page.
+- Music no longer stops after a track because the request for the next one got lost: it is asked for again, and the
+  tracks already known are handed to the phone at once.
+
+### Changed
+- On phones the now playing bar and the tabs under it are taller, so the play button's shadow no longer touches the edge.
+- With a black accent the shadows of black buttons and of a black now playing bar are dark grey, so they can be seen.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

@@ -23,7 +23,9 @@ says so where links are turned on and made.
 Never make the whole server public: the login page, `/api`, `/rest` (Subsonic) and the web app stay on your private network. Publish the `/s/` path alone.
 
 **Cloudflare Tunnel with Cloudflare Access**: keep Access in
-front of the whole host name and open one path of it.
+front of the whole host name and open one path of it. On Windows, give the tunnel the service
+`http://127.0.0.1:4747`, not `http://localhost:4747`: `localhost` can lead to WSL's own relay, which loses
+some of many requests sent at once, so covers stay blank.
 
 1. In Cloudflare Zero Trust, under **Access controls → Applications**, leave the application that
    covers Krill's host name exactly as it is.

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Disc3 } from 'lucide-react'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 
+import { ApiError } from '@/features/auth/api'
 import { fetchArt, type ArtKind, type TrackRow } from '@/features/library/api'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +28,8 @@ export function Cover({
     queryFn: ({ signal }) => fetchArt(kind, id as number, size, signal),
     enabled: id !== null,
     staleTime: Infinity,
-    retry: false,
+    // A request lost on the way is sent again; the server's own no is final.
+    retry: (failed, e) => failed < 3 && !(e instanceof ApiError),
     // Another size of it, already here, until this one arrives: no blank square in between.
     placeholderData: () =>
       [512, 256, 96].map((s) => qc.getQueryData<Blob>(['art', kind, id, s])).find(Boolean),

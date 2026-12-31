@@ -13,6 +13,7 @@ it('puts a time limit on reading the library only', async () => {
   }
   expect(await limited('GET', '/api/albums')).toBe(true)
   expect(await limited('POST', '/api/tracks/query')).toBe(true)
+  expect(await limited('POST', '/api/tracks/7/stream')).toBe(true) // only makes a link
   // A change may take its time, and must never be cut off and sent twice.
   expect(await limited('POST', '/api/tracks/batch')).toBe(false)
   expect(await limited('GET', '/api/jobs/1')).toBe(false)

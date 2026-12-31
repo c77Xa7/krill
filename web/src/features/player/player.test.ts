@@ -1,3 +1,4 @@
+import { ApiError } from '@/features/auth/api'
 import { activeLine } from '@/features/player/lyrics-panel'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -410,6 +411,24 @@ describe('NativeEngine', () => {
     })
     plugin.emit({ type: 'time', position: 12.5 })
     expect(engine.engine.position).toBe(12.5)
+  })
+
+  it('asks again for a link that was lost, and meanwhile holds what it has', async () => {
+    const { engine, player, api, flush } = setupWith(nativeRig)
+    const plugin = (engine.engine as unknown as { plugin: FakePlugin }).plugin
+    const held = () => [plugin.next, ...plugin.later].map((s) => s?.trackId)
+    let lost = 0
+    let answer = () => {}
+    api.streamInfo = async (id) => {
+      if (id === 2 && lost++ === 0) throw new ApiError('Couldn’t reach the server.', 0)
+      if (id === 4) await new Promise<void>((r) => (answer = r)) // slow: the phone may sleep before it is here
+      return streamOf(id)
+    }
+    await player.playTracks([1, 2, 3, 4, 5].map((n) => track(n)))
+    await vi.waitFor(() => expect(held()).toEqual([2, 3]), { timeout: 4000 })
+    answer()
+    await flush()
+    expect(held()).toEqual([2, 3, 4, 5])
   })
 
   it('holds twenty tracks ahead, on the phone and on a Chromecast, and tops them up', async () => {

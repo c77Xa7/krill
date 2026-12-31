@@ -632,6 +632,18 @@ body:has(> [data-radix-popper-content-wrapper] > [data-phone-sheet][data-state='
   }
 }
 
+/* A black accent: what it fills has a dark grey shadow, as a black one runs into it. */
+html[data-black-accent]
+  :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
+  --shadow: #575757;
+  --shadow-hard: 4px 4px 0 var(--shadow);
+  --shadow-hard-sm: 2px 2px 0 var(--shadow);
+}
+html[data-black-accent][data-look='lively']
+  :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
+  --shadow-hard: 5px 5px 0 var(--shadow);
+}
+
 /* Phones: room to scroll the last items clear of the selection card (PhoneSelectionBar). */
 @media (width < 64rem) {
   main:has([data-page]:not([hidden]) [data-selection-bar]) {

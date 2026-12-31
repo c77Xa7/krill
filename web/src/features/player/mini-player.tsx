@@ -79,8 +79,8 @@ export function MiniPlayer({ hidden = false }: { hidden?: boolean }) {
     onTouchCancel: drop,
   }
   const look = cn(
-    // As tall as the tabs under it (h-14).
-    'relative flex h-14 items-center gap-2 border-b-2 border-outline px-1.5',
+    // As tall as the tabs under it (h-17): room under the play button's shadow.
+    'relative flex h-17 items-center gap-2 border-b-2 border-outline px-1.5',
     // The panel's corners: it does not clip, as the dot rises over its edge.
     'rounded-t-[calc(var(--radius-xl)-2px)]',
     usePlayerAccent() && 'player-accent',

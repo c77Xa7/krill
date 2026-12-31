@@ -419,3 +419,47 @@ test('settings list signed-in devices and sign one out', async ({ signedIn: page
   await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
 })
+
+test('the play button and its shadow stay clear of the player bar’s edge, grey on black', async ({
+  signedIn: page,
+  request,
+  token,
+}) => {
+  const auth = { Authorization: `Bearer ${token}` }
+  const put = (key: string, value: unknown) =>
+    request.put(`/api/me/settings/${key}`, { headers: auth, data: { value } })
+  const accents = { dark: '#0266FC', light: '#FF2E88' }
+  await put('ui.theme', { mode: 'light', accents, look: 'lively', mainColor: true })
+  await put('ui.player_accent', true)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/tracks')
+    await page.getByRole('table', { name: 'Tracks' }).getByRole('row').nth(1).click()
+    const bar = page.getByRole('region', { name: 'Player' })
+    const play = bar.getByRole('button', { name: /^(Play|Pause)$/ })
+    await expect(play).toBeVisible()
+    await page.screenshot({ path: 'test-results/screens/phone-bars-black.png' })
+    const shadow = await play.evaluate((el) => getComputedStyle(el).boxShadow)
+    expect(shadow).toContain('rgb(87, 87, 87)')
+    const down = Number(/\) \d+px (\d+)px/.exec(shadow)?.[1])
+    const bottom = (el: Element) => el.getBoundingClientRect().bottom
+    const edge = await bar.evaluate((el) => parseFloat(getComputedStyle(el).borderBottomWidth))
+    const room = (await bar.evaluate(bottom)) - edge - (await play.evaluate(bottom)) - down
+    expect(room).toBeGreaterThanOrEqual(4)
+    // Another accent keeps the black shadow.
+    await put('ui.theme', {
+      mode: 'light',
+      accents,
+      look: 'lively',
+      livelyAccents: { dark: '#FF7A00', light: '#FF7A00' },
+    })
+    await page.reload()
+    await expect
+      .poll(() => play.evaluate((el) => getComputedStyle(el).boxShadow))
+      .not.toContain('rgb(87, 87, 87)')
+    await page.screenshot({ path: 'test-results/screens/phone-bars-orange.png' })
+  } finally {
+    await put('ui.player_accent', false)
+    await put('ui.theme', { mode: 'dark', accents })
+  }
+})

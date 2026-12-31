@@ -193,6 +193,7 @@ export function applyTheme(prefs: ThemePrefs = themeStore.get()) {
   // On Lively's blocks: black without these.
   root.style.setProperty('--block-accent', lively && !black ? chosen : null)
   root.style.setProperty('--block-accent-fg', lively && !black ? accentForeground(chosen) : null)
+  root.toggleAttribute('data-black-accent', luminance(chosen) < 0.02) // its shadows are grey (index.css)
   // Black cannot be seen on the dark panels beside the blocks: the header's colour there.
   const accent = black && resolved === 'dark' ? (prefs.blocks ?? LIVELY_COLORS)[3] : chosen
   root.style.setProperty('--krill-accent', accent)

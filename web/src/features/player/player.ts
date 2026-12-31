@@ -2,6 +2,7 @@
  * The `Player` (T6.2): the only thing the UI talks to. It owns the queue, asks the server for
  * stream links, drives an `Engine`, counts plays and skips, and keeps the queue per device.
  */
+import { ApiError } from '@/features/auth/api'
 import type { Engine, EngineEvent, EngineSource, EngineStatus } from '@/features/player/engine'
 import { cleanSettings, engineCurve, type EqSettings } from '@/features/player/eq'
 import * as Q from '@/features/player/queue'
@@ -91,6 +92,22 @@ export interface Player {
 
 const REFRESH_MS = 10 * 60 * 1000 // fetch a new link when the old one has less than this left
 
+const EARLY_MS = 2000
+const LINK_TRIES = 3
+
+/** A link whose request got no answer is asked for again: without it the music stops before that
+ * track. The server's own no is final. */
+async function askAgain<T>(ask: () => Promise<T>): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await ask()
+    } catch (e) {
+      if (n === LINK_TRIES || !(e instanceof ApiError) || e.status !== 0) throw e
+      await new Promise((r) => setTimeout(r, 500 * n))
+    }
+  }
+}
+
 export class QueuePlayer implements Player {
   private state: PlayerState
   private listeners = new Set<() => void>()
@@ -177,7 +194,7 @@ export class QueuePlayer implements Player {
   private info(trackId: number): Promise<StreamInfo> {
     const cached = this.infos.get(trackId)
     if (cached) return cached
-    const p = this.api.streamInfo(trackId)
+    const p = askAgain(() => this.api.streamInfo(trackId))
     this.infos.set(trackId, p)
     p.then(
       (i) => {
@@ -294,18 +311,25 @@ export class QueuePlayer implements Player {
       this.engine.setNext(null)
       return
     }
-    void Promise.all(
-      items.map((i) =>
-        this.source(i).then(
-          ({ src }) => src,
-          () => null,
-        ),
-      ),
-    ).then((srcs) => {
+    const srcs = items.map((): EngineSource | null => null)
+    const give = (all: boolean) => {
       if (turn !== this.prepared || Q.upcoming(this.state.queue, 1)[0]?.key !== items[0].key) return
       const failed = srcs.indexOf(null) // no gaps: the tracks before the first one without a link
       const [next, ...later] = (failed < 0 ? srcs : srcs.slice(0, failed)) as EngineSource[]
-      this.engine.setNext(next ?? null, later)
+      if (next || all) this.engine.setNext(next ?? null, later)
+    }
+    // Some links are late: what is here already goes ahead, as a locked phone puts this page to sleep.
+    const early = setTimeout(() => give(false), EARLY_MS)
+    void Promise.all(
+      items.map((item, n) =>
+        this.source(item).then(
+          ({ src }) => void (srcs[n] = src),
+          () => undefined,
+        ),
+      ),
+    ).then(() => {
+      clearTimeout(early)
+      give(true)
     })
   }
 

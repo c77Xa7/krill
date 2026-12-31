@@ -187,9 +187,9 @@ export function PhoneBottom({
   )
 }
 
-// h-14: as tall as the mini player above.
+// h-17: as tall as the mini player above.
 const TAB =
-  'flex h-14 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] leading-tight font-medium'
+  'flex h-17 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] leading-tight font-medium'
 
 /** A tab's icon. A link's pill is the sliding TabIndicator; `filled` draws it here instead (More). */
 function TabMark({

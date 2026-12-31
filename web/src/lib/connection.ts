@@ -74,16 +74,19 @@ const clientBase = (url: string) => (url === window.location.origin ? '' : url)
 export const trialClient = (url: string, key: AccessKey | null): KrillClient =>
   createKrillClient({ baseUrl: clientBase(url), getHeaders: () => accessHeaders(key) })
 
-const LIBRARY = /^\/api\/(albums|artists|tracks|labels|playlists)(\/|$)/
+const LIBRARY = /^\/api\/(albums|art|artists|tracks|labels|playlists)(\/|$)/
+const LINK = /^\/api\/tracks\/\d+\/stream$/ // a POST, but it only makes a link
 const PATIENCE = 20_000
+const LINK_PATIENCE = 8_000 // the next tracks wait for it
 
 /** Reading the library gives up after a while, and is then tried again: a phone that changed
  * network can leave a request waiting on a dead connection until the app is closed. */
 export async function patientFetch(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url)
-  const reads = request.method === 'GET' || pathname.endsWith('/query')
+  const link = LINK.test(pathname)
+  const reads = request.method === 'GET' || pathname.endsWith('/query') || link
   if (!reads || !LIBRARY.test(pathname) || !AbortSignal.any) return fetch(request)
-  const late = AbortSignal.timeout(PATIENCE)
+  const late = AbortSignal.timeout(link ? LINK_PATIENCE : PATIENCE)
   try {
     return await fetch(request, { signal: AbortSignal.any([request.signal, late]) })
   } catch (e) {
