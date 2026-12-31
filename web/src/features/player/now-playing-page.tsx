@@ -57,7 +57,13 @@ export function NowPlayingPage() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <CastButton />
             <SourceBadge />
-            {t && <MoreMenu label="More track actions" actions={() => trackActions([t.id], t, go)} />}
+            {t && (
+              <MoreMenu
+                variant="ghost"
+                label="More track actions"
+                actions={() => trackActions([t.id], t, go)}
+              />
+            )}
             {/* From xl the player bar opens it over the context panel instead. */}
             <EqualizerSheet className="xl:hidden" />
           </div>

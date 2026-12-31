@@ -11,7 +11,16 @@ import { PLAYER_ACCENT, usePlayerAccent } from '@/features/settings/player-accen
 import { Section } from '@/features/settings/section'
 import { ModeSwitch } from '@/features/shell/mode-switch'
 import { motionStore, type Motion } from '@/lib/motion'
-import { PRESETS, accentForeground, accentWarning, isHex, useTheme, type ResolvedMode } from '@/lib/theme'
+import {
+  LIVELY_BLACK,
+  PRESETS,
+  accentForeground,
+  accentOf,
+  accentWarning,
+  isHex,
+  useTheme,
+  type ResolvedMode,
+} from '@/lib/theme'
 import { toastStyle, type ToastStyle } from '@/lib/toast'
 import { putUserSetting } from '@/lib/user-settings'
 import { cn } from '@/lib/utils'
@@ -25,7 +34,7 @@ export function AppearanceSection() {
   return (
     <Section
       title="Theme"
-      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour: press it again for new colours. Your choice follows you to every device you sign in on."
+      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour: press it again for new colours. Its accent is black until you pick another. Your choice follows you to every device you sign in on."
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-56">
@@ -146,8 +155,9 @@ export function NotificationsSection() {
 }
 
 function AccentPicker({ mode }: { mode: ResolvedMode }) {
-  const { accents, setAccent } = useTheme()
-  const current = accents[mode]
+  const theme = useTheme()
+  const { setAccent } = theme
+  const current = accentOf(theme, mode)
   const [draft, setDraft] = useState(current)
   const [lastCurrent, setLastCurrent] = useState(current)
   if (current !== lastCurrent) {
@@ -155,7 +165,11 @@ function AccentPicker({ mode }: { mode: ResolvedMode }) {
     setLastCurrent(current)
     setDraft(current)
   }
-  const presets = PRESETS.filter((p) => !p.modes || p.modes.includes(mode))
+  const own = PRESETS.filter((p) => !p.modes || p.modes.includes(mode))
+  const presets =
+    theme.look === 'lively'
+      ? [{ name: 'Black', hex: LIVELY_BLACK }, ...own.filter((p) => p.name !== 'Ink')]
+      : own
   const isPreset = presets.some((p) => p.hex.toLowerCase() === current.toLowerCase())
   // Presets are the design's own colours; only custom colours get the contrast check (DESIGN.md 1.3).
   const warning = isPreset && isHex(draft) ? null : accentWarning(isHex(draft) ? draft : current, mode)

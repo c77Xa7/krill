@@ -120,7 +120,8 @@ function DropdownMenuSeparator() {
 }
 
 // A parent item that opens its child actions to the side.
-const subTrigger = cn(item, 'data-[state=open]:bg-accent')
+// While it is highlighted too, the highlight behind it shows: its text is the highlight's.
+const subTrigger = cn(item, 'not-data-[highlighted]:data-[state=open]:bg-accent')
 const SubMenu = React.createContext<{ open: boolean; setOpen: (open: boolean) => void } | null>(null)
 function DropdownMenuSub({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)

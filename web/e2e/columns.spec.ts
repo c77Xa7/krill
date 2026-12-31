@@ -41,9 +41,9 @@ test('column filters, album actions menu and labels', async ({ signedIn: page, r
   await expect(page.getByRole('menuitem')).toHaveText([
     'Add to playlist…',
     'Rate…',
+    'Search',
     'Edit tags',
     'Edit image',
-    'Search',
     'Organise files…',
     'Convert…',
     'Download as ZIP',

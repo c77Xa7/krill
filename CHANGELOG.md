@@ -6,6 +6,19 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+### Changed
+- Lively's accent can be changed: it is black until you pick another in Settings → Appearance, for dark and for light
+  mode. Pressing Lively again changes the blocks of colour and keeps your accent. Classic keeps its own accents.
+- In Lively only the play button of the player has a background, the accent. The other buttons are plain icons, with a
+  dot under one that is switched on.
+- In Lively menus, popovers and the lists of drop-down fields are coloured too.
+- The menus of albums, tracks, artists and labels are sorted into groups with a line between them: playlist and rating;
+  Go to, More info and Search; tags, image and files; Share, Copy and Download; and Delete by itself. Show in folder
+  has moved to Go to, and Edit tags lists the editors first and the clean-ups under a line.
+
+### Fixed
+- A menu item whose side menu is open is readable with every accent.
+
 ## [0.7.3] - 2026-12-28
 
 ### Added

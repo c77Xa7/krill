@@ -822,8 +822,8 @@ html[data-growing]::view-transition-new(item) {
   --card: var(--surface);
   --card-foreground: var(--fg);
   --foreground: var(--fg);
-  --primary: var(--ink);
-  --primary-foreground: #ffffff;
+  --primary: var(--krill-accent);
+  --primary-foreground: var(--krill-accent-fg);
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--fg);
   --muted: var(--surface-raised);
@@ -832,10 +832,15 @@ html[data-growing]::view-transition-new(item) {
   --accent-foreground: var(--fg);
   --destructive: var(--danger);
   --ring: var(--ink);
-  --krill-accent: var(--ink);
-  --krill-accent-fg: #ffffff;
+  /* Black, or the accent chosen for Lively (lib/theme.ts). It fills things; icons stay black, which
+     can be seen on every block. */
+  --krill-accent: var(--block-accent, var(--ink));
+  --krill-accent-fg: var(--block-accent-fg, #ffffff);
   background-color: var(--surface);
   color: var(--fg);
+  & .text-primary {
+    color: var(--ink);
+  }
 }
 
 @utility krill-range-lg {
@@ -1171,7 +1176,7 @@ div[data-lifted] {
    Settings' cards each in a colour of the brand. */
 html[data-look='lively'] {
   --ink: #0f0f10;
-  /* Its blocks: details, player, round buttons and hover, the header, and the phone's tabs. The menu's
+  /* Its blocks: details and what pops up, player, round buttons and hover, the header, and the phone's tabs. The menu's
      buttons and Settings' cards are all the third. Pressing Lively in Settings puts them in another order (lib/theme.ts). */
   --block-1: #00e5a0;
   --block-2: #ff5f1f;
@@ -1312,6 +1317,19 @@ html[data-look='lively'] {
   & [data-bottom-bar] > .panel {
     --surface: var(--block-5);
   }
+  /* What pops up: menus, popovers and the lists of selects, in the details panel's colour. */
+  & :is(.menu-rows, [data-phone-sheet]),
+  & select[data-slot='select']::picker(select) {
+    @apply lively-block;
+    --surface: var(--block-1);
+    --popover: var(--surface);
+    --popover-foreground: var(--fg);
+  }
+  /* An edge, as the accent can be the colour of the menu itself. */
+  & [data-menu-highlight],
+  & select[data-slot='select'] option:is(:hover, :focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
   /* A big area full of text: a lighter shade, on which a selected row is readable too. */
   &[data-main-color] main.grid-bg {
     --surface: color-mix(in srgb, var(--block-5), #ffffff 25%);
@@ -1337,9 +1355,20 @@ html[data-look='lively'] {
     --surface: #e0deda;
     --surface-raised: #f2f0ec;
   }
-  /* Every round button is the same colour; one that is switched on is black. */
-  & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']),
-  & [data-round] button.rounded-full {
+  /* The player's buttons are plain icons, as in Classic. All of them are black here, so a dot under it
+     marks one that is switched on. */
+  & [data-round] button.text-primary::before {
+    content: '';
+    position: absolute;
+    bottom: 1px;
+    left: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+  /* Every other round button is the same colour; one that is switched on is black. */
+  & [data-slot='button'][data-size^='icon']:not([data-variant='ghost'], [data-variant='destructive']) {
     --foreground: var(--ink);
     --muted-foreground: var(--ink);
     border-color: var(--outline);

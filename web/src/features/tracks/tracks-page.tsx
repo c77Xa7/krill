@@ -254,28 +254,31 @@ function ChangeMenu({ target, label }: { target: Target; label: string }) {
       <DropdownMenuContent align="end">
         <DropdownMenuLabel className="max-w-64 truncate">{label}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {'track_ids' in target && (
+          <>
+            <DropdownMenuItem onSelect={() => addToPlaylist.open(target, label)}>
+              Add to playlist…
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'batch', target, label })}>
           Batch edit tags…
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'organise', target, label })}>
-          Organise files…
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'art', target, label })}>
           Cover art…
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'organise', target, label })}>
+          Organise files…
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'convert', target, label })}>
           Convert files…
         </DropdownMenuItem>
         {mayDelete() && (
-          <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'delete', target, label })}>
-            Delete files…
-          </DropdownMenuItem>
-        )}
-        {'track_ids' in target && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => addToPlaylist.open(target, label)}>
-              Add to playlist…
+            <DropdownMenuItem onSelect={() => planDialog.open({ kind: 'delete', target, label })}>
+              Delete files…
             </DropdownMenuItem>
           </>
         )}

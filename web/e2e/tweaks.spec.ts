@@ -819,6 +819,21 @@ for (const mode of ['dark', 'light'] as const)
       await expect.poll(colours).not.toBe(before)
     }
     expect(await around()).toBe(plainAround) // the space around the panels is never coloured
+    // Black is the accent until another is picked; a press on Lively keeps the one picked.
+    const accents = page.getByRole('radiogroup', {
+      name: `${mode === 'dark' ? 'Dark' : 'Light'} mode accent`,
+    })
+    const blockAccent = () => root.evaluate((e) => e.style.getPropertyValue('--block-accent'))
+    await expect(accents.getByRole('radio', { name: 'Black' })).toBeChecked()
+    expect(await blockAccent()).toBe('')
+    await accents.getByRole('radio', { name: 'Ultra Violet' }).click()
+    await expect.poll(blockAccent).toBe('#7B2CFF')
+    await style.getByRole('radio', { name: 'Lively' }).click()
+    expect(await blockAccent()).toBe('#7B2CFF')
+    await page.waitForTimeout(300)
+    expect(await axe(page)).toEqual([])
+    await accents.getByRole('radio', { name: 'Black' }).click()
+    await expect.poll(blockAccent).toBe('')
     const plain = await back('main.grid-bg')
     await page.getByRole('checkbox', { name: 'Colour the main panel too' }).check()
     await expect.poll(() => back('main.grid-bg')).not.toBe(plain)
@@ -849,6 +864,43 @@ for (const mode of ['dark', 'light'] as const)
             .locator('main [data-tiles] > *')
             .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor))
           expect(new Set(cards).size, cards.join()).toBe(1)
+        }
+        // In the player only play has a background, in the accent.
+        if (!phone) {
+          const player = page.getByRole('contentinfo', { name: 'Player' })
+          const fill = (name: string) =>
+            player
+              .getByRole('button', { name, exact: true })
+              .evaluate((e) => getComputedStyle(e).backgroundColor)
+          expect(await fill('Play')).toBe('rgb(15, 15, 16)')
+          for (const name of ['Shuffle', 'Previous', 'Next', 'Repeat off', 'Mute'])
+            expect(await fill(name), name).toBe('rgba(0, 0, 0, 0)')
+        }
+        if (path === '/albums') {
+          // Menus are in a colour of their own, and readable with the pointer on an item.
+          await page
+            .getByRole('list', { name: 'Albums' })
+            .getByRole('link')
+            .first()
+            .click({ button: 'right' })
+          await page.getByRole('menuitem', { name: 'Edit tags' }).hover()
+          await expect(page.getByRole('menu')).toHaveCount(2)
+          await page.waitForTimeout(700)
+          const blocks = await root.evaluate((e) => {
+            const probe = document.createElement('i')
+            probe.style.color = 'var(--block-1)'
+            e.append(probe)
+            const c = getComputedStyle(probe).color
+            probe.remove()
+            return c
+          })
+          expect(await back('[role=menu]')).toBe(blocks)
+          // Contrast only: Radix hides the page behind an open menu from screen readers by itself.
+          const contrast = (await axe(page)).filter((v) => v.startsWith('color-contrast'))
+          expect(contrast, `item menu at ${width}`).toEqual([])
+          await page.screenshot({ path: `test-results/screens/lively-${mode}-${width}-item-menu.png` })
+          await page.keyboard.press('Escape')
+          await page.keyboard.press('Escape')
         }
         if (path !== '/tracks') continue
         // Classic's light grey, wide and on phones.

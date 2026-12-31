@@ -33,7 +33,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from '@/lib/toast'
 
 import { Button } from '@/components/ui/button'
@@ -41,6 +41,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
@@ -48,6 +49,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -78,8 +80,8 @@ import { RateDialog, type RateTarget } from '@/features/tags/rate-dialog'
 import { TagEditorDialog } from '@/features/tags/tag-editor-dialog'
 import { TrackInfoDialog } from '@/features/tags/track-info-dialog'
 
-/** The parent menus every album, track, artist and label menu shows, in this order. `item`
- * holds an item's own actions (Open, Save…), always shown as they are, above the parents. */
+/** The parent menus every album, track, artist and label menu shows. `item` holds an item's own
+ * actions (Open, Save…), always shown as they are, above the parents. */
 export type ActionGroup =
   | 'item'
   | 'playlist'
@@ -95,21 +97,31 @@ export type ActionGroup =
   | 'convert'
   | 'download'
   | 'delete'
-const GROUPS: { id: ActionGroup; label: string; Icon: LucideIcon }[] = [
-  { id: 'item', label: '', Icon: Ellipsis },
-  { id: 'playlist', label: 'Add to playlist', Icon: ListPlus },
-  { id: 'info', label: 'More info', Icon: Info },
-  { id: 'goto', label: 'Go to', Icon: CornerUpRight },
-  { id: 'rate', label: 'Rate', Icon: Star },
-  { id: 'tags', label: 'Edit tags', Icon: Tags },
-  { id: 'image', label: 'Edit image', Icon: Image },
-  { id: 'search', label: 'Search', Icon: Search },
-  { id: 'share', label: 'Share', Icon: Share2 }, // album share links (docs/share-links.md)
-  { id: 'copy', label: 'Copy', Icon: Copy },
-  { id: 'organise', label: 'Organise', Icon: FolderTree },
-  { id: 'convert', label: 'Convert', Icon: FileAudio },
-  { id: 'download', label: 'Download', Icon: Download },
-  { id: 'delete', label: 'Delete', Icon: Trash2 },
+/** The menu from top to bottom, with a line between the sections: keep, look around, change, take
+ * away, and Delete by itself. */
+const SECTIONS: { id: ActionGroup; label: string; Icon: LucideIcon }[][] = [
+  [{ id: 'item', label: '', Icon: Ellipsis }],
+  [
+    { id: 'playlist', label: 'Add to playlist', Icon: ListPlus },
+    { id: 'rate', label: 'Rate', Icon: Star },
+  ],
+  [
+    { id: 'goto', label: 'Go to', Icon: CornerUpRight },
+    { id: 'info', label: 'More info', Icon: Info },
+    { id: 'search', label: 'Search', Icon: Search },
+  ],
+  [
+    { id: 'tags', label: 'Edit tags', Icon: Tags },
+    { id: 'image', label: 'Edit image', Icon: Image },
+    { id: 'organise', label: 'Organise', Icon: FolderTree },
+    { id: 'convert', label: 'Convert', Icon: FileAudio },
+  ],
+  [
+    { id: 'share', label: 'Share', Icon: Share2 }, // album share links (docs/share-links.md)
+    { id: 'copy', label: 'Copy', Icon: Copy },
+    { id: 'download', label: 'Download', Icon: Download },
+  ],
+  [{ id: 'delete', label: 'Delete', Icon: Trash2 }],
 ]
 
 export type Action = {
@@ -118,6 +130,8 @@ export type Action = {
   onSelect?: () => void
   href?: string
   disabled?: boolean
+  /** In a side menu: a line above it. */
+  line?: boolean
 }
 export type Actions = Partial<Record<ActionGroup, Action[]>>
 
@@ -132,10 +146,16 @@ const allowed = (a: Actions): Actions => ({
 /** The grouped actions as parent items with their children in a side menu, for a right-click
  * menu (`as="context"`) or a (…) button's menu. */
 export function ActionMenuItems({ actions, as }: { actions: Actions; as: 'context' | 'dropdown' }) {
-  const [Sub, Trigger, Content, Item] =
+  const [Sub, Trigger, Content, Item, Line] =
     as === 'context'
-      ? [ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent, ContextMenuItem]
-      : [DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuItem]
+      ? [ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent, ContextMenuItem, ContextMenuSeparator]
+      : [
+          DropdownMenuSub,
+          DropdownMenuSubTrigger,
+          DropdownMenuSubContent,
+          DropdownMenuItem,
+          DropdownMenuSeparator,
+        ]
   const item = (a: Action) =>
     a.href ? (
       <Item key={a.label} asChild disabled={a.disabled}>
@@ -149,7 +169,7 @@ export function ActionMenuItems({ actions, as }: { actions: Actions; as: 'contex
       </Item>
     )
   // A group with one action shows that action itself, without a parent to open.
-  return GROUPS.filter((g) => actions[g.id]?.length).map(({ id, label, Icon }) => {
+  const group = ({ id, label, Icon }: (typeof SECTIONS)[number][number]) => {
     const list = actions[id] ?? []
     if (id === 'item') return list.map(item)
     if (list.length === 1) return item(list[0])
@@ -158,10 +178,25 @@ export function ActionMenuItems({ actions, as }: { actions: Actions; as: 'contex
         <Trigger>
           <Icon aria-hidden="true" /> {label}
         </Trigger>
-        <Content>{list.map(item)}</Content>
+        <Content>
+          {list.map((a) => (
+            <Fragment key={a.label}>
+              {a.line && <Line />}
+              {item(a)}
+            </Fragment>
+          ))}
+        </Content>
       </Sub>
     )
-  })
+  }
+  return SECTIONS.map((s) => s.filter((g) => actions[g.id]?.length))
+    .filter((s) => s.length)
+    .map((s, i) => (
+      <Fragment key={s[0].id}>
+        {i > 0 && <Line />}
+        {s.map(group)}
+      </Fragment>
+    ))
 }
 
 // --- dialogs the actions open that are not plans -----------------------------------------
@@ -337,7 +372,12 @@ function planActions(target: Target, label: string, cover = true): Actions {
     playlist: [playlistAction(target, label)],
     tags: [
       { label: 'Batch edit…', Icon: PencilLine, onSelect: open('batch') },
-      { label: 'Artist as album artist…', Icon: UserCheck, onSelect: open('batch', [ALBUM_ARTIST_OP]) },
+      {
+        label: 'Artist as album artist…',
+        Icon: UserCheck,
+        onSelect: open('batch', [ALBUM_ARTIST_OP]),
+        line: true,
+      },
       { label: 'Remove track numbers from titles…', Icon: Hash, onSelect: open('batch', [STRIP_OP]) },
       { label: 'Text before or after…', Icon: Brackets, onSelect: open('batch', [TEXT_OP]) },
       { label: 'Split artist from title…', Icon: Split, onSelect: open('batch', [SPLIT_OP]) },
@@ -363,6 +403,7 @@ export function albumActions(a: {
   const label = `“${a.title}”, ${plural(a.track_count, 'track')}`
   const base = planActions({ album_ids: [a.id] }, label)
   const query = googleQuery('album', a.title, a.album_artist)
+  const [batch, ...cleanUps] = base.tags ?? []
   return allowed({
     ...base,
     rate: [rateAction({ kind: 'album', id: a.id, title: a.title })],
@@ -377,12 +418,7 @@ export function albumActions(a: {
         Icon: Pencil,
         onSelect: () => planDialog.open({ kind: 'album', albumIds: [a.id], label: `“${a.title}”` }),
       },
-      {
-        label: 'Renumber tracks…',
-        Icon: ListOrdered,
-        onSelect: () => planDialog.open({ kind: 'renumber', albumId: a.id, label: `“${a.title}”` }),
-      },
-      ...(base.tags ?? []),
+      batch,
       {
         label: 'Find tags online…',
         Icon: Globe,
@@ -394,6 +430,12 @@ export function albumActions(a: {
             title: a.title,
             trackCount: a.track_count,
           }),
+      },
+      ...cleanUps,
+      {
+        label: 'Renumber tracks…',
+        Icon: ListOrdered,
+        onSelect: () => planDialog.open({ kind: 'renumber', albumId: a.id, label: `“${a.title}”` }),
       },
     ],
     image: [
@@ -499,7 +541,18 @@ export function trackActions(
           },
         ]
       : [],
-    goto: one && go ? goToActions(ids[0], row, go) : [],
+    goto: [
+      ...(one && go ? goToActions(ids[0], row, go) : []),
+      ...(row?.folder_id && go
+        ? [
+            {
+              label: 'Show in folder',
+              Icon: FolderOpen,
+              onSelect: () => go(`/folders?f=${encodeURIComponent(row.folder_id ?? '')}`),
+            },
+          ]
+        : []),
+    ],
     rate: one ? [rateAction({ kind: 'track', id: ids[0], title: title || row?.file_name || 'Track' })] : [],
     download: ids.length
       ? downloadActions(one ? title || 'Track' : plural(ids.length, 'track'), { track_ids: ids })
@@ -517,18 +570,6 @@ export function trackActions(
       ...(base.tags ?? []),
     ],
     search: title ? searchActions('track', title, row?.artist) : [],
-    organise: [
-      ...(base.organise ?? []),
-      ...(row?.folder_id && go
-        ? [
-            {
-              label: 'Show in folder',
-              Icon: FolderOpen,
-              onSelect: () => go(`/folders?f=${encodeURIComponent(row.folder_id ?? '')}`),
-            },
-          ]
-        : []),
-    ],
   })
 }
 
