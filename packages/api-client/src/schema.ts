@@ -7287,6 +7287,12 @@ export interface components {
        * @description Tracks with this genre (genres only)
        */
       tracks: number;
+      /**
+       * Listed
+       * @description In the genre list the user chose, their own or MusicBrainz's
+       * @default true
+       */
+      listed: boolean;
     };
     /** TermRename */
     TermRename: {

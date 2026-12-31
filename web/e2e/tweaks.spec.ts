@@ -1006,3 +1006,49 @@ test('a feature request is sent, and one that fails keeps its text', async ({ si
     app: expect.stringMatching(/^Krill \S+ \(Browser\)$/),
   })
 })
+
+test('the genre rule goes by the user’s own list or MusicBrainz’s', async ({
+  signedIn: page,
+  request,
+  token,
+}) => {
+  const auth = { Authorization: `Bearer ${token}` }
+  const add = await request.post('/api/vocab', { data: { kind: 'genre', name: 'Krillcore' }, headers: auth })
+  const flagged = async () =>
+    (
+      await (
+        await request.post('/api/library/album-flags', {
+          data: { rules: ['genre_not_listed'] },
+          headers: auth,
+        })
+      ).json()
+    ).length as number
+  const before = await flagged()
+  try {
+    await page.goto('/settings')
+    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await page.getByRole('heading', { name: 'Genres, Moods and Styles' }).click()
+    const terms = page.getByRole('list', { name: 'genre list' })
+    await expect(terms).toContainText('Krillcore')
+    const list = page.getByRole('radiogroup', { name: 'Genre list' })
+    await expect(list.getByRole('radio', { name: 'Your own list' })).toBeChecked()
+    await list.getByRole('radio', { name: 'MusicBrainz’s list' }).click()
+    // Nothing uses it, and that list is not the user's to change.
+    await expect(terms).not.toContainText('Krillcore')
+    await expect(page.getByRole('textbox', { name: 'New genre' })).toHaveCount(0)
+    // The test library's plain genres are all MusicBrainz's.
+    await expect.poll(flagged).toBeLessThan(before)
+    expect(await axe(page)).toEqual([])
+    await page.screenshot({ path: 'test-results/screens/genre-list.png' })
+    await page.reload()
+    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await page.getByRole('heading', { name: 'Genres, Moods and Styles' }).click()
+    await expect(list.getByRole('radio', { name: 'MusicBrainz’s list' })).toBeChecked()
+    await list.getByRole('radio', { name: 'Your own list' }).click()
+    await expect(terms).toContainText('Krillcore')
+    await expect.poll(flagged).toBe(before)
+  } finally {
+    await request.delete('/api/me/settings/ui.genre_list', { headers: auth })
+    await request.delete(`/api/vocab/${(await add.json()).id}`, { headers: auth })
+  }
+})

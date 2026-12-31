@@ -6,6 +6,13 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
+### Added
+- Choose the genre list Issue Flags goes by, in Settings → Library → Genres, Moods and Styles: your own, or
+  MusicBrainz's with its 2,200 genres. Genres you use that are not in the list are marked, so you can rename them
+  there. Your own list is kept when you switch.
+
 ### Changed
 - Lively's accent can be changed: it is black until you pick another in Settings → Appearance, for dark and for light
   mode. Pressing Lively again changes the blocks of colour and keeps your accent. Classic keeps its own accents.

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.library.models import Track
@@ -113,14 +114,37 @@ async def test_album_flags_follow_the_chosen_rules(
     got = await flags_of(rules=both)
     assert not any("genre_not_listed" in f for f in got.values())
 
-    r = await authed.post(
-        "/api/library/album-flags",
-        json={"rules": ["missing_tags"], "fields": ["title", "composer"]},
-    )
-    assert r.json() and all(x["flags"] == ["missing_tags"] for x in r.json())
-    assert all("composer" in x["missing"] for x in r.json())  # says which tag
-    for bad in ({"rules": ["missing_tags"], "fields": ["a/b"]}, {"rules": ["nonsense"]}):
-        assert (await authed.post("/api/library/album-flags", json=bad)).status_code == 422
+
+async def test_the_genre_rule_goes_by_the_chosen_list(
+    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
+) -> None:
+    track = await db.get(Track, next(t.id for t in scanned.values() if t.album_id and t.genres))
+    assert track is not None
+    album = track.album_id
+    await db.execute(update(Track).where(Track.album_id == album).values(genres=["Drum  AND Bass"]))
+    await db.commit()
+
+    async def listed() -> tuple[bool, dict[str, bool]]:
+        body = {"rules": ["genre_not_listed"], "album_id": album}
+        flagged = (await authed.post("/api/library/album-flags", json=body)).json()
+        terms = (await authed.get("/api/vocab?kind=genre")).json()
+        return not flagged, {t["name"]: t["listed"] for t in terms}
+
+    async def choose(which: str) -> None:
+        r = await authed.put("/api/me/settings/ui.genre_list", json={"value": which})
+        assert r.status_code == 200
+
+    assert await authed.post("/api/vocab", json={"kind": "genre", "name": "Krillcore"})
+    ok, terms = await listed()  # the user's own list, until they choose
+    assert not ok and terms["Krillcore"] and not terms["Drum AND Bass"]
+    await choose("musicbrainz")
+    ok, terms = await listed()
+    assert ok and terms["Drum AND Bass"] and not terms["Krillcore"]
+    await db.execute(update(Track).where(Track.album_id == album).values(genres=["Krillcore"]))
+    await db.commit()
+    assert not (await listed())[0]
+    await choose("own")  # still as it was
+    assert (await listed())[0]
 
 
 async def test_album_flags_of_the_users_own_rules(

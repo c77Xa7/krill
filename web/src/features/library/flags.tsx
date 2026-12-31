@@ -19,7 +19,10 @@ export type FlagRules = { rules: FlagRule[]; fields: string[]; custom: CustomRul
 
 /** Settings, Library, Issue Flags: what marks an album as having a problem. */
 export const FLAG_RULES: { id: FlagRule; label: string }[] = [
-  { id: 'genre_not_listed', label: 'A genre that is not in your genre list' },
+  {
+    id: 'genre_not_listed',
+    label: 'A genre that is not in the genre list',
+  },
   { id: 'mixed_years', label: 'Tracks from different years' },
   { id: 'mixed_genres', label: 'Tracks in different genres' },
   { id: 'mixed_compilation_flag', label: 'Marked as a compilation on only some tracks' },

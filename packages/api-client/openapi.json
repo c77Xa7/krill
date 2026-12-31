@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Krill",
-    "version": "0.7.2"
+    "version": "0.7.3"
   },
   "paths": {
     "/api/health": {
@@ -19078,6 +19078,12 @@
             "type": "integer",
             "title": "Tracks",
             "description": "Tracks with this genre (genres only)"
+          },
+          "listed": {
+            "type": "boolean",
+            "title": "Listed",
+            "description": "In the genre list the user chose, their own or MusicBrainz's",
+            "default": true
           }
         },
         "type": "object",

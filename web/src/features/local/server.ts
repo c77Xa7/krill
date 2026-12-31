@@ -158,7 +158,7 @@ function terms(kind: Schemas['TermOut']['kind']): Schemas['TermOut'][] {
       for (const name of kind === 'genre' ? (r.genres ?? []) : [r[kind]])
         if (name) {
           const key = name.toLowerCase()
-          const t = out.get(key) ?? { id: null, kind, name, stations: 0, mixes: 0, tracks: 0 }
+          const t = out.get(key) ?? { id: null, kind, name, stations: 0, mixes: 0, tracks: 0, listed: true }
           t[what]++
           out.set(key, t)
         }

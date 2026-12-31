@@ -5,13 +5,14 @@ from collections import defaultdict
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import ColumnElement, Text, and_, cast, distinct, false, func, select
+from sqlalchemy import ColumnElement, Text, all_, and_, cast, distinct, false, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.library import missing_tracks
 from app.library import query as engine
 from app.library.models import Album, Track
-from app.radio.models import VocabTerm
+from app.radio import vocab
 
 Rule = Literal[
     "genre_not_listed",
@@ -102,11 +103,9 @@ async def album_flags(
     if "genre_not_listed" in rules:
         g = func.unnest(Track.genres).label("g")
         sub = select(Track.album_id, g).where(present, Track.album_id.is_not(None)).subquery()
-        listed = select(VocabTerm.name_key).where(
-            VocabTerm.user_id == user_id, VocabTerm.kind == "genre"
-        )
+        listed = cast(sorted(await vocab.listed_genres(db, user_id)), ARRAY(Text))
         rows = await db.execute(
-            select(sub.c.album_id).where(_genre_key(sub.c.g).not_in(listed)).distinct()
+            select(sub.c.album_id).where(_genre_key(sub.c.g) != all_(listed)).distinct()
         )
         for (aid,) in rows:
             out[aid].add("genre_not_listed")

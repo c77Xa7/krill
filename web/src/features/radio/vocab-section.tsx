@@ -18,6 +18,8 @@ import {
 } from '@/features/radio/api'
 import { useTerms } from '@/features/radio/fields'
 import { Section } from '@/features/settings/section'
+import { useUserSettings } from '@/features/tracks/columns'
+import { putUserSetting } from '@/lib/user-settings'
 
 const KINDS: { kind: TermKind; label: string }[] = [
   { kind: 'genre', label: 'Genres' },
@@ -37,10 +39,37 @@ function uses(t: Pick<Term, 'tracks' | 'stations' | 'mixes'>): string {
   )
 }
 
+/** The genre list the issue rule goes by: the user's own, or MusicBrainz's (server/app/radio/vocab.py). */
+const GENRE_LIST = 'ui.genre_list'
+type GenreList = 'own' | 'musicbrainz'
+
+function useGenreList() {
+  const qc = useQueryClient()
+  const list: GenreList = useUserSettings().data?.[GENRE_LIST] === 'musicbrainz' ? 'musicbrainz' : 'own'
+  const save = useMutation({
+    mutationFn: (next: GenreList) => putUserSetting(GENRE_LIST, next),
+    onMutate: async (next) => {
+      // A settings read already on its way would put the old choice back.
+      await qc.cancelQueries({ queryKey: ['user-settings'] })
+      qc.setQueryData<Record<string, unknown>>(['user-settings'], (old) => ({ ...old, [GENRE_LIST]: next }))
+    },
+    onError: (e) => {
+      toast.error(`Couldn’t save the genre list: ${e.message}`)
+      void qc.invalidateQueries({ queryKey: ['user-settings'] })
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['vocab'] })
+      await qc.invalidateQueries({ queryKey: ['album-flags'] })
+    },
+  })
+  return [list, save.mutate] as const
+}
+
 /** One list of genres, moods and styles for radio stations and mixes; genres also show the
  * music library's own, read from its files. */
 export function VocabSection() {
   const [kind, setKind] = useState<TermKind>('genre')
+  const [list, setList] = useGenreList()
   return (
     <Section
       folded
@@ -54,8 +83,41 @@ export function VocabSection() {
         value={kind}
         onChange={setKind}
       />
-      <TermEditor key={kind} kind={kind} />
-      {kind === 'genre' && <RebuildGenres />}
+      {kind === 'genre' && (
+        <div className="flex flex-col items-start gap-2">
+          <Segmented
+            size="sm"
+            label="Genre list"
+            options={[
+              { value: 'own', label: 'Your own list' },
+              { value: 'musicbrainz', label: 'MusicBrainz’s list' },
+            ]}
+            value={list}
+            onChange={setList}
+          />
+          <p className="text-[13px] text-muted-foreground">
+            {list === 'own' ? (
+              'Issue Flags marks albums with a genre that is not in the list you keep here.'
+            ) : (
+              <>
+                Issue Flags marks albums with a genre that is not one of{' '}
+                <a
+                  href="https://musicbrainz.org/genres"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="underline"
+                >
+                  MusicBrainz’s genres
+                </a>
+                , about 2,200. Capital letters don’t matter, other spelling does: “Drum & Bass” is “drum and
+                bass” there. Your own list is kept.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+      <TermEditor key={kind} kind={kind} musicbrainz={kind === 'genre' && list === 'musicbrainz'} />
+      {kind === 'genre' && list === 'own' && <RebuildGenres />}
     </Section>
   )
 }
@@ -98,9 +160,16 @@ function RebuildGenres() {
   )
 }
 
-function TermEditor({ kind }: { kind: TermKind }) {
+/** `musicbrainz`: that list is not the user's to change, so this shows only the genres in use, those
+ * it lacks first. */
+function TermEditor({ kind, musicbrainz }: { kind: TermKind; musicbrainz: boolean }) {
   const qc = useQueryClient()
   const terms = useTerms(kind)
+  const shown = musicbrainz
+    ? terms.data
+        ?.filter((t) => t.tracks || t.stations || t.mixes)
+        .sort((a, b) => Number(a.listed) - Number(b.listed))
+    : terms.data
   const [name, setName] = useState('')
   const refresh = () => qc.invalidateQueries({ queryKey: ['vocab'] })
   const refreshAll = async () => {
@@ -131,28 +200,30 @@ function TermEditor({ kind }: { kind: TermKind }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <form onSubmit={onAdd} className="flex gap-2">
-        <Input
-          aria-label={`New ${kind}`}
-          placeholder={`New ${kind}`}
-          value={name}
-          maxLength={100}
-          onChange={(e) => setName(e.target.value)}
-          className="flex-1"
-        />
-        <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
-          <Plus aria-hidden="true" /> Add
-        </Button>
-      </form>
+      {!musicbrainz && (
+        <form onSubmit={onAdd} className="flex gap-2">
+          <Input
+            aria-label={`New ${kind}`}
+            placeholder={`New ${kind}`}
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            className="flex-1"
+          />
+          <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
+            <Plus aria-hidden="true" /> Add
+          </Button>
+        </form>
+      )}
       {terms.isPending && <p className="text-muted-foreground">Loading…</p>}
-      {terms.data?.length === 0 && <p className="text-muted-foreground">None yet.</p>}
+      {shown?.length === 0 && <p className="text-muted-foreground">None yet.</p>}
       <ul aria-label={`${kind} list`} className="flex max-h-[50dvh] flex-col overflow-y-auto">
-        {terms.data?.map((t) => (
+        {shown?.map((t) => (
           <TermRow
             key={`${t.id}-${t.name}`}
             term={t}
             onRenamed={refreshAll}
-            onDelete={() => remove.mutate(t)}
+            onDelete={musicbrainz ? undefined : () => remove.mutate(t)}
           />
         ))}
       </ul>
@@ -160,7 +231,15 @@ function TermEditor({ kind }: { kind: TermKind }) {
   )
 }
 
-function TermRow({ term, onRenamed, onDelete }: { term: Term; onRenamed: () => void; onDelete: () => void }) {
+function TermRow({
+  term,
+  onRenamed,
+  onDelete,
+}: {
+  term: Term
+  onRenamed: () => void
+  onDelete?: () => void
+}) {
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(term.name)
@@ -218,6 +297,11 @@ function TermRow({ term, onRenamed, onDelete }: { term: Term; onRenamed: () => v
       ) : (
         <>
           <span className="min-w-0 flex-1 truncate font-medium">{term.name}</span>
+          {!term.listed && (
+            <span className="rounded-full border-2 border-outline bg-warning px-1.5 text-[11px] leading-4 whitespace-nowrap text-warning-foreground">
+              Not in the list
+            </span>
+          )}
           <span className="text-[12px] whitespace-nowrap text-muted-foreground">{uses(term)}</span>
           <Button
             size="icon-sm"
@@ -227,7 +311,7 @@ function TermRow({ term, onRenamed, onDelete }: { term: Term; onRenamed: () => v
           >
             <Pencil aria-hidden="true" />
           </Button>
-          {term.id != null && (
+          {term.id != null && onDelete && (
             <Button size="icon-sm" variant="ghost" aria-label={`Delete ${term.name}`} onClick={onDelete}>
               <Trash2 aria-hidden="true" />
             </Button>

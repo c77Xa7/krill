@@ -79,6 +79,9 @@ class TermOut(BaseModel):
     stations: int
     mixes: int
     tracks: int = Field(description="Tracks with this genre (genres only)")
+    listed: bool = Field(
+        default=True, description="In the genre list the user chose, their own or MusicBrainz's"
+    )
 
 
 class TermIn(BaseModel):
@@ -123,6 +126,9 @@ async def list_terms(db: DbSession, auth: CurrentAuth, kind: Kind) -> list[TermO
                 out[k].name, out[k].tracks = name, n
             else:
                 out[k] = TermOut(id=None, kind=kind, name=name, stations=0, mixes=0, tracks=n)
+        listed = await vocab.listed_genres(db, user.id)
+        for k, term in out.items():
+            term.listed = k in listed
     return sorted(out.values(), key=lambda t: t.name.casefold())
 
 

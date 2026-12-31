@@ -1,15 +1,24 @@
 """The shared genre, mood and style lists (PROJECT.md 6.14)."""
 
 import re
+from functools import cache
+from pathlib import Path
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.library.batch import split_values
+from app.models import Setting
 from app.radio.models import MixGenre, StationGenre, VocabTerm
 
 MAX_GENRES = 20  # on one station or mix
+# The user setting that picks the genre list the rules go by: "musicbrainz", or the user's own.
+GENRE_LIST = "ui.genre_list"
+# MusicBrainz's genres, one a line (public domain, CC0; fetched 2026-12-31). In Krill rather than
+# asked for, as MusicBrainz is often too busy to answer and can be switched off. For a newer copy:
+# curl "https://musicbrainz.org/ws/2/genre/all?fmt=txt"
+MUSICBRAINZ_GENRES = Path(__file__).with_name("musicbrainz_genres.txt")
 
 
 def clean(name: str) -> str:
@@ -18,6 +27,23 @@ def clean(name: str) -> str:
 
 def key(name: str) -> str:
     return clean(name).casefold()
+
+
+@cache
+def musicbrainz_genres() -> frozenset[str]:
+    names = MUSICBRAINZ_GENRES.read_text(encoding="utf-8").splitlines()
+    return frozenset(k for n in names if (k := key(n)))
+
+
+async def listed_genres(db: AsyncSession, user_id: int) -> frozenset[str]:
+    """The keys of the genres in the list the user chose: MusicBrainz's or their own."""
+    chosen = await db.scalar(
+        select(Setting.value).where(Setting.user_id == user_id, Setting.key == GENRE_LIST)
+    )
+    if chosen == "musicbrainz":
+        return musicbrainz_genres()
+    own = select(VocabTerm.name_key).where(VocabTerm.user_id == user_id, VocabTerm.kind == "genre")
+    return frozenset((await db.execute(own)).scalars())
 
 
 async def upsert(db: AsyncSession, user_id: int, kind: str, names: list[str]) -> list[VocabTerm]:
