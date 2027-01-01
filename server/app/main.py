@@ -28,6 +28,7 @@ from app.library.browse import router as browse_router
 from app.library.bulk_api import router as bulk_router
 from app.library.imports_api import router as imports_router
 from app.library.labels import router as labels_router
+from app.library.online import router as online_router
 from app.library.pictures import router as pictures_router
 from app.library.plans_api import router as plans_router
 from app.library.playback_api import router as playback_router
@@ -130,6 +131,7 @@ def create_app() -> FastAPI:
     app.include_router(zip_router)
     app.include_router(cast_router)
     app.include_router(playback_router)
+    app.include_router(online_router)
     app.include_router(scrobble_router)
     app.include_router(assistant_router)
     app.include_router(subsonic_api_router)

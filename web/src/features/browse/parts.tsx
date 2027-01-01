@@ -187,10 +187,11 @@ export function ItemHead({
 }) {
   return (
     <div className="flex items-center gap-4">
-      <div data-hero="" className="w-40 shrink-0 max-sm:w-36">
+      {/* Narrow phones: a smaller picture, so that Play and Shuffle fit beside it. */}
+      <div data-hero="" className="w-40 shrink-0 max-sm:w-[min(9rem,calc(100vw-15.75rem))]">
         {picture}
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="@container/head flex min-w-0 flex-1 flex-col gap-1">
         <p className="line-clamp-3 text-lg font-semibold wrap-break-word">{name}</p>
         {detail && <p className="text-muted-foreground">{detail}</p>}
         <div className="mt-2 flex flex-wrap gap-3">{children}</div>

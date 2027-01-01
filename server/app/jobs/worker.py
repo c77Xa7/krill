@@ -55,15 +55,22 @@ async def run_once(
     lookup: bool = False,
     files: bool = False,
     slow: bool = False,
+    measure: bool = False,
 ) -> bool:
     """Claim and run one job (a transcode in a transcode lane, a lookup in the lookup lane, a
-    file change in the files lane, a library-wide lookup in the slow lane, anything but a transcode
-    or a slow job otherwise).
+    file change in the files lane, a library-wide lookup in the slow lane, loudness in the
+    measure lane, anything else but a transcode otherwise).
     Returns False when the queue had nothing to run."""
     sm = get_sessionmaker()
     async with sm() as db:
         job = await queue.claim(
-            db, worker_id, transcode=transcode, lookup=lookup, files=files, slow=slow
+            db,
+            worker_id,
+            transcode=transcode,
+            lookup=lookup,
+            files=files,
+            slow=slow,
+            measure=measure,
         )
     if job is None:
         return False
@@ -133,13 +140,19 @@ async def _lane(
     lookup: bool = False,
     files: bool = False,
     slow: bool = False,
+    measure: bool = False,
 ) -> None:
     """A lane beside the main loop: transcodes (one ffmpeg each, one lane per core), lookups, or
     file changes, which a scan or a picture search in the main loop would otherwise hold up."""
     while True:
         try:
             if not await run_once(
-                worker_id, transcode=transcode, lookup=lookup, files=files, slow=slow
+                worker_id,
+                transcode=transcode,
+                lookup=lookup,
+                files=files,
+                slow=slow,
+                measure=measure,
             ):
                 await asyncio.sleep(poll)
         except Exception:
@@ -161,6 +174,7 @@ async def main() -> None:
     lanes.append(asyncio.create_task(_lane(f"{worker_id}:lookup", poll, lookup=True)))
     lanes.append(asyncio.create_task(_lane(f"{worker_id}:files", poll, files=True)))
     lanes.append(asyncio.create_task(_lane(f"{worker_id}:slow", poll, slow=True)))
+    lanes.append(asyncio.create_task(_lane(f"{worker_id}:measure", poll, measure=True)))
     next_tick = 0.0
     loop = asyncio.get_running_loop()
     try:

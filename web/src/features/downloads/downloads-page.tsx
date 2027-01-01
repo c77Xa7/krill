@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { toast } from '@/lib/toast'
 
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Notice } from '@/features/browse/parts'
 import { plural } from '@/features/library/format'
 import { playable, player } from '@/features/player'
@@ -15,6 +17,8 @@ import { BackToSettings } from '@/features/settings/section'
 import { PageHeader } from '@/features/browse/parts'
 
 type Collection = DownloadList['collections'][number]
+
+const KEEP_GB = [1, 2, 5, 10, 20, 50]
 
 const STATE: Record<DownloadedTrack['state'], string> = {
   queued: 'Waiting',
@@ -36,6 +40,10 @@ export function DownloadsPage() {
   const online = nativeNetwork.use().online
   const wifi = useMutation({
     mutationFn: (wifiOnly: boolean) => KrillPlayer.setWifiOnly({ wifiOnly }),
+    onError: (e) => toast.error(e.message),
+  })
+  const keep = useMutation({
+    mutationFn: (bytes: number) => KrillPlayer.setKeepPlayed({ bytes }),
     onError: (e) => toast.error(e.message),
   })
   const removeAll = useMutation({
@@ -93,6 +101,26 @@ export function DownloadsPage() {
               </span>
             </span>
           </label>
+          <div className="flex max-w-sm flex-col gap-1.5">
+            <Label htmlFor="keep-played">Keep played music</Label>
+            <Select
+              id="keep-played"
+              aria-describedby="keep-played-help"
+              value={d.keepPlayed}
+              onChange={(e) => keep.mutate(Number(e.target.value))}
+            >
+              <option value={0}>Off</option>
+              {KEEP_GB.map((n) => (
+                <option key={n} value={n * 1e9}>
+                  Up to {n} GB
+                </option>
+              ))}
+            </Select>
+            <p id="keep-played-help" className="text-[13px] text-muted-foreground">
+              Tracks you play are downloaded too, so you can play them again without a network. The ones
+              played longest ago make room for new ones. Choosing Off removes them.
+            </p>
+          </div>
           {d.waitingForNetwork && d.tracks.some((t) => t.state === 'queued') && (
             <p className="text-[13px] font-semibold">
               Waiting for {d.wifiOnly ? 'Wi-Fi' : 'a network'} to download.

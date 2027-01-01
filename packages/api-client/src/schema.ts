@@ -405,6 +405,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/library/loudness": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Loudness
+     * @description How far measuring loudness has come.
+     */
+    get: operations["get_loudness"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/library/trash": {
     parameters: {
       query?: never;
@@ -2166,6 +2186,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/tracks/similar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Similar Tracks
+     * @description Auto-DJ: what to play next, picked from tags, the profile's ratings and its plays.
+     */
+    post: operations["similar_tracks"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/auto-dj": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Auto Dj Choices
+     * @description The genres and decades Auto-DJ can play.
+     */
+    get: operations["auto_dj_choices"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/tracks/{track_id}/lyrics": {
     parameters: {
       query?: never;
@@ -2175,6 +2235,27 @@ export interface paths {
     };
     /** Track Lyrics */
     get: operations["track_lyrics"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/artists/{artist_id}/about": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Artist About
+     * @description The artist's biography (Wikipedia) and similar artists (Deezer), those in the library
+     *     first. Empty while the owner has this turned off.
+     */
+    get: operations["artist_about"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3860,6 +3941,12 @@ export interface components {
        */
       save_as?: string | null;
     };
+    /** ArtistAbout */
+    ArtistAbout: {
+      biography: components["schemas"]["Biography"] | null;
+      /** Similar */
+      similar: components["schemas"]["SimilarArtist"][];
+    };
     /** ArtistDetail */
     ArtistDetail: {
       /** Id */
@@ -4035,6 +4122,13 @@ export interface components {
        * @default false
        */
       organise: boolean;
+    };
+    /** Biography */
+    Biography: {
+      /** Text */
+      text: string;
+      /** Url */
+      url: string;
     };
     /** BiometricIn */
     BiometricIn: {
@@ -4448,6 +4542,13 @@ export interface components {
       /** Field */
       field?: string | null;
     };
+    /** DecadeChoice */
+    DecadeChoice: {
+      /** Decade */
+      decade: number;
+      /** Tracks */
+      tracks: number;
+    };
     /** Decision */
     Decision: {
       /** Track Id */
@@ -4520,6 +4621,19 @@ export interface components {
       created_at: string;
       /** Last Used At */
       last_used_at: string | null;
+    };
+    /** DjChoices */
+    DjChoices: {
+      /**
+       * Genres
+       * @description Most tracks first
+       */
+      genres: components["schemas"]["GenreChoice"][];
+      /**
+       * Decades
+       * @description Newest first
+       */
+      decades: components["schemas"]["DecadeChoice"][];
     };
     /**
      * EachOp
@@ -4908,6 +5022,13 @@ export interface components {
       /** Krill Path */
       krill_path: string;
     };
+    /** GenreChoice */
+    GenreChoice: {
+      /** Genre */
+      genre: string;
+      /** Tracks */
+      tracks: number;
+    };
     /** Group */
     "Group-Input": {
       /**
@@ -5140,6 +5261,24 @@ export interface components {
        */
       bypass_trash: boolean;
       /**
+       * Measure Loudness
+       * @description Measure the loudness of tracks without ReplayGain tags, for volume levelling
+       * @default false
+       */
+      measure_loudness: boolean;
+      /**
+       * Online Lyrics
+       * @description Look up lyrics the files lack on LRCLIB when they are opened
+       * @default false
+       */
+      online_lyrics: boolean;
+      /**
+       * Online Artists
+       * @description Look up an artist's biography (Wikipedia) and similar artists (Deezer) when the artist is opened
+       * @default false
+       */
+      online_artists: boolean;
+      /**
        * Organiser Pattern
        * @default {albumartist}/{album}/[{disc}-][{track:02} - ]{title}
        */
@@ -5252,6 +5391,24 @@ export interface components {
        * @default false
        */
       bypass_trash: boolean;
+      /**
+       * Measure Loudness
+       * @description Measure the loudness of tracks without ReplayGain tags, for volume levelling
+       * @default false
+       */
+      measure_loudness: boolean;
+      /**
+       * Online Lyrics
+       * @description Look up lyrics the files lack on LRCLIB when they are opened
+       * @default false
+       */
+      online_lyrics: boolean;
+      /**
+       * Online Artists
+       * @description Look up an artist's biography (Wikipedia) and similar artists (Deezer) when the artist is opened
+       * @default false
+       */
+      online_artists: boolean;
       /**
        * Organiser Pattern
        * @default {albumartist}/{album}/[{disc}-][{track:02} - ]{title}
@@ -5428,6 +5585,19 @@ export interface components {
        */
       album_id?: number | null;
     };
+    /** LoudnessOut */
+    LoudnessOut: {
+      /**
+       * Untagged
+       * @description Tracks without ReplayGain tags
+       */
+      untagged: number;
+      /**
+       * Left
+       * @description Those not measured yet
+       */
+      left: number;
+    };
     /** LyricLine */
     LyricLine: {
       /** Time Ms */
@@ -5445,7 +5615,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: "sidecar" | "embedded";
+      source: "sidecar" | "embedded" | "online";
     };
     /** M3UImport */
     M3UImport: {
@@ -6141,6 +6311,11 @@ export interface components {
       /** Folder Id */
       folder_id: number | null;
       /**
+       * Ranked
+       * @description Its albums are numbered by their place in it
+       */
+      ranked: boolean;
+      /**
        * Has Picture
        * @description The user gave it a picture of its own
        */
@@ -6176,6 +6351,11 @@ export interface components {
        * @description 0 takes it out of its folder
        */
       folder_id?: number | null;
+      /**
+       * Ranked
+       * @description Manual playlists: number its albums
+       */
+      ranked?: boolean | null;
     };
     /** PlaylistPicture */
     PlaylistPicture: {
@@ -6886,6 +7066,42 @@ export interface components {
        * @description Your own password or PIN now; needed to change how you sign in yourself
        */
       current?: string | null;
+    };
+    /** SimilarArtist */
+    SimilarArtist: {
+      /** Name */
+      name: string;
+      /** Artist Id */
+      artist_id: number | null;
+    };
+    /**
+     * SimilarIn
+     * @description What to go on: seed tracks, an album or an artist, or a genre or decade to stay within.
+     */
+    SimilarIn: {
+      /** Track Ids */
+      track_ids?: number[];
+      /** Album Id */
+      album_id?: number | null;
+      /** Artist Id */
+      artist_id?: number | null;
+      /** Genre */
+      genre?: string | null;
+      /**
+       * Decade
+       * @description Its first year: 1990
+       */
+      decade?: number | null;
+      /**
+       * Exclude
+       * @description Tracks already queued, in play order
+       */
+      exclude?: number[];
+      /**
+       * Limit
+       * @default 25
+       */
+      limit: number;
     };
     /** SortKey */
     SortKey: {
@@ -7746,6 +7962,12 @@ export interface components {
        * @default false
        */
       with_total: boolean;
+      /**
+       * Virtual
+       * @description Patterns of virtual tags to answer with
+       * @default []
+       */
+      virtual: string[];
     };
     /**
      * TrackRow
@@ -7811,6 +8033,11 @@ export interface components {
       play_count: number;
       /** Last Played */
       last_played: string | null;
+      /**
+       * Virtual
+       * @description The virtual tags asked for, in the order of the request
+       */
+      virtual?: string[] | null;
     };
     /**
      * TranscodeSettings
@@ -8686,6 +8913,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_loudness: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoudnessOut"];
         };
       };
     };
@@ -12008,6 +12255,59 @@ export interface operations {
       };
     };
   };
+  similar_tracks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SimilarIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrackRow"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  auto_dj_choices: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DjChoices"];
+        };
+      };
+    };
+  };
   track_lyrics: {
     parameters: {
       query?: never;
@@ -12026,6 +12326,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["LyricsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  artist_about: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        artist_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtistAbout"];
         };
       };
       /** @description Validation Error */

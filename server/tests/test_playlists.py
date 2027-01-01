@@ -177,6 +177,21 @@ async def test_folders(authed: AsyncClient, db: AsyncSession) -> None:
     }
 
 
+async def test_a_manual_playlist_can_number_its_albums(authed: AsyncClient) -> None:
+    p = (await authed.post("/api/playlists", json={"name": "Best of"})).json()
+    assert p["ranked"] is False
+    url = f"/api/playlists/{p['id']}"
+    assert (await authed.patch(url, json={"ranked": True})).json()["ranked"] is True
+    # Another change leaves it as it is.
+    assert (await authed.patch(url, json={"name": "Best of 2026"})).json()["ranked"] is True
+    assert (await authed.patch(url, json={"ranked": False})).json()["ranked"] is False
+
+    smart = {"name": "Smart", "kind": "smart", "query": {"sort": []}}
+    s = (await authed.post("/api/playlists", json=smart)).json()
+    r = await authed.patch(f"/api/playlists/{s['id']}", json={"ranked": True})
+    assert r.status_code == 409
+
+
 async def test_playlists_are_per_user(
     authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
 ) -> None:

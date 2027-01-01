@@ -299,3 +299,42 @@ async def test_column_values(authed: AsyncClient, rows: dict) -> None:
     ]  # fmt: skip
     for bad in ({"field": "added"}, {"field": "tag:mood"}, {"field": "nope"}):
         assert (await authed.post("/api/tracks/values", json=bad)).status_code == 422
+
+
+async def test_virtual_tags(authed: AsyncClient, db: AsyncSession, rows: dict) -> None:
+    user = (await db.execute(select(User))).scalar_one()
+    db.add(PersonalMetadata(user_id=user.id, track_id=rows["Alpha"], rating=90))
+    await db.commit()
+    decade = "{genre}[ {decade}s]"
+    page = await query(
+        authed,
+        sort=[{"field": "title"}],
+        virtual=[
+            decade,
+            "[{track:03} - ]{title}",
+            "{label|mood}",
+            "[{rating} stars]",
+            "100% {year}",
+        ],
+    )
+    assert {t["title"]: t["virtual"] for t in page["items"]} == {
+        "Alpha": ["Rock 1990s", "Alpha", "Calm", "4.5 stars", "100% 1990"],
+        "Beta": ["Pop 1970s", "Beta", "Happy", "", "100% 1979"],
+        "Delta 100%": ["", "Delta 100%", "", "", "100% "],
+        "Gamma ray": ["Pop 1970s", "002 - Gamma ray", "", "", "100% 1979"],
+    }
+    # It sorts, pages, filters and lists its values like any other column.
+    field = f"virtual:{decade}"
+    sort = [{"field": field, "desc": True}, {"field": "title"}]
+    first = await query(authed, sort=sort, limit=2)
+    rest = await query(authed, sort=sort, limit=2, cursor=first["next_cursor"])
+    assert titles(first) + titles(rest) == ["Alpha", "Beta", "Gamma ray", "Delta 100%"]
+    assert titles(await query(authed, filter=rule(field, "eq", "pop 1970S"))) == [
+        "Beta",
+        "Gamma ray",
+    ]
+    r = await authed.post("/api/tracks/values", json={"field": field, "search": "pop"})
+    assert r.json()["values"] == [{"value": "Pop 1970s", "count": 2}]
+    for wrong in ("no tag", "{title", "{title} ]", "[a [{title}]]", "[x]{title}", "{ti'tle}"):
+        r = await authed.post("/api/tracks/query", json={"virtual": [wrong]})
+        assert r.status_code == 422, wrong

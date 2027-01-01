@@ -38,7 +38,9 @@ import {
   TRACK_COLUMNS_KEY,
   columnLabel,
   useColumnLayout,
+  withVirtual,
 } from '@/features/tracks/columns'
+import { useVirtualTags, virtualId } from '@/features/tracks/virtual-tags'
 import { usePhoneLayout } from '@/lib/phone'
 import { createStoredValue } from '@/lib/store'
 import { mayDelete, mayEdit } from '@/lib/profile'
@@ -48,7 +50,7 @@ import { TracksTable } from '@/features/tracks/tracks-table'
 import type { Target } from '@/features/plans/api'
 import { planDialog } from '@/features/plans/store'
 import { addToPlaylist } from '@/features/playlists/add-dialog'
-import { useDebounced } from '@/features/shell/page-toolbar'
+import { useDebounced } from '@/lib/debounced'
 import { topBarNote } from '@/features/shell/top-bar-note'
 import { ViewControl } from '@/features/shell/view-menu'
 
@@ -62,7 +64,8 @@ export function TracksPage() {
   const phone = usePhoneLayout()
   const view = phoneView.use()
   const list = phone && view === 'list'
-  const defaults = phone ? PHONE_TRACK_LAYOUT : DEFAULT_LAYOUT
+  const virtual = useVirtualTags()
+  const defaults = withVirtual(phone ? PHONE_TRACK_LAYOUT : DEFAULT_LAYOUT, virtual, phone)
   const [layout, setLayout] = useColumnLayout(phone ? PHONE_TRACK_COLUMNS_KEY : TRACK_COLUMNS_KEY, defaults)
 
   const [search, setSearch] = useState('')
@@ -171,7 +174,9 @@ export function TracksPage() {
           )
         }
         grid={
-          !list && <ColumnChooser layout={layout} onChange={setLayout} defaults={defaults} phone={phone} />
+          !list && (
+            <ColumnChooser layout={layout} onChange={setLayout} defaults={defaults} phone={phone} virtual />
+          )
         }
         filter={
           <FilterButton group={group} onChange={setGroup} what="tracks" downloaded={only} issues={flagged} />
@@ -180,6 +185,7 @@ export function TracksPage() {
       />
       <TracksTable
         label="Tracks"
+        virtualTags={virtual}
         list={list}
         query={query}
         layout={layout}
@@ -206,6 +212,7 @@ export function SortMenu({
   /** Offer a random order, which the server makes anew every day (smart playlists). */
   random?: boolean
 }) {
+  const sortable = [...SORTABLE, ...useVirtualTags().map(virtualId)]
   const first = sort[0]
   const shuffled = first?.field === 'random'
   const label = first
@@ -232,7 +239,7 @@ export function SortMenu({
             >
               <DropdownMenuRadioItem value="">Artist, album, track (default)</DropdownMenuRadioItem>
               {random && <DropdownMenuRadioItem value="random">Random, new every day</DropdownMenuRadioItem>}
-              {SORTABLE.map((id) => (
+              {sortable.map((id) => (
                 <DropdownMenuRadioItem key={id} value={id}>
                   {columnLabel(id)}
                 </DropdownMenuRadioItem>

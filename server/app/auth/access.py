@@ -30,7 +30,7 @@ _READ = re.compile(
     r"/api/(?:"
     r"auth/.*|profiles/.*|me/settings/.*|client-log|plays|zip"
     r"|playlists(/.*)?|playlist-folders(/.*)?|saved-filters(/.*)?"
-    r"|(albums|artists|tracks)/query|tracks/values|albums/\d+/rating|library/album-flags"
+    r"|(albums|artists|tracks)/query|tracks/(values|similar)|albums/\d+/rating|library/album-flags"
     r"|tracks/\d+/(personal|stream)|transcode/decisions"
     r"|radio/stations(/.*)?|mixes(/.*)?|vocab(/.*)?|soundcloud/.*"
     r"|scrobble/.*|subsonic/.*|assistant/.*"

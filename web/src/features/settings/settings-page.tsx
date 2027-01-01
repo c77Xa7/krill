@@ -20,6 +20,7 @@ import {
   addRoot,
   cancelJob,
   getJob,
+  getLoudness,
   getSettings,
   getStorageModes,
   migratePersonal,
@@ -144,13 +145,14 @@ export function SettingsPage() {
                 <>
                   <SettingsGroup
                     title="Library"
-                    description="The folders Krill reads, when it scans them, the genre, mood and style lists, pictures, and imports."
+                    description="The folders Krill reads, when it scans them, the genre, mood and style lists, pictures, lyrics, and imports."
                     sections={[
                       'Library Folders',
                       'Scanning',
                       'Genres, Moods and Styles',
                       'Issue Flags',
                       'Pictures',
+                      'Lyrics and Artists',
                       'Import from MusicBee',
                       'Import from STATIC',
                     ]}
@@ -160,6 +162,7 @@ export function SettingsPage() {
                     <VocabSection />
                     <FlagsSection />
                     <PicturesSection />
+                    <OnlineSection />
                     <ImportSection />
                     <StaticImportSection />
                   </SettingsGroup>
@@ -670,11 +673,47 @@ function ScanSection() {
               </span>
             </span>
           </label>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={settings.data.measure_loudness}
+              onChange={(e) => save.mutate({ measure_loudness: e.target.checked })}
+              className="mt-0.5 size-4 accent-[var(--krill-accent)]"
+            />
+            <span>
+              <span className="font-medium">Measure loudness</span>
+              <span className="block text-muted-foreground">
+                For tracks without ReplayGain tags, so that volume levelling works on them too. Your files are
+                not changed. It plays each track through once in the background, which takes hours for a big
+                library.
+              </span>
+              {settings.data.measure_loudness && <LoudnessProgress />}
+            </span>
+          </label>
         </div>
       )}
 
       <RecentScans runs={runs.data ?? []} />
     </Section>
+  )
+}
+
+function LoudnessProgress() {
+  const { data } = useQuery({
+    queryKey: ['loudness'],
+    queryFn: getLoudness,
+    refetchInterval: (q) => (q.state.data?.left === 0 ? false : 10_000),
+  })
+  if (!data) return null
+  const done = data.untagged - data.left
+  return (
+    <span className="mt-1 block font-medium">
+      {data.left
+        ? `${done.toLocaleString()} of ${plural(data.untagged, 'track')} measured.`
+        : data.untagged
+          ? `All ${plural(data.untagged, 'track')} without tags measured.`
+          : 'Every track has ReplayGain tags.'}
+    </span>
   )
 }
 
@@ -863,6 +902,58 @@ function PicturesSection() {
         <FindPicturesButton kind="artist" />
         <FindPicturesButton kind="label" />
         <FindArtworkButton />
+      </div>
+    </Section>
+  )
+}
+
+function OnlineSection() {
+  const qc = useQueryClient()
+  const settings = useQuery({ queryKey: ['library-settings'], queryFn: getSettings })
+  const save = useMutation({
+    mutationFn: putSettings,
+    onSuccess: (s) => {
+      qc.setQueryData(['library-settings'], s)
+      void qc.invalidateQueries({ queryKey: ['lyrics'] })
+      void qc.invalidateQueries({ queryKey: ['artist'] })
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  if (!settings.data) return null
+  return (
+    <Section
+      title="Lyrics and Artists"
+      description="Looked up online when you open them, and kept on your server. Your music files are not changed."
+    >
+      <div className="flex max-w-xl flex-col gap-4">
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.data.online_lyrics}
+            onChange={(e) => save.mutate({ online_lyrics: e.target.checked })}
+            className="mt-0.5 size-4 accent-[var(--krill-accent)]"
+          />
+          <span>
+            <span className="font-medium">Find lyrics online</span>
+            <span className="block text-muted-foreground">
+              For tracks without lyrics of their own. LRCLIB gets the title, artist and length of the track.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.data.online_artists}
+            onChange={(e) => save.mutate({ online_artists: e.target.checked })}
+            className="mt-0.5 size-4 accent-[var(--krill-accent)]"
+          />
+          <span>
+            <span className="font-medium">Biographies and similar artists</span>
+            <span className="block text-muted-foreground">
+              On an artist’s page, from Wikipedia and Deezer. They and Wikidata get the artist’s name.
+            </span>
+          </span>
+        </label>
       </div>
     </Section>
   )

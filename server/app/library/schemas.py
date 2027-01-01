@@ -58,6 +58,18 @@ class LibrarySettings(BaseModel):
         description="Delete files for good instead of moving them to Krill's trash; undo cannot "
         "bring them back",
     )
+    measure_loudness: bool = Field(
+        default=False,
+        description="Measure the loudness of tracks without ReplayGain tags, for volume levelling",
+    )
+    online_lyrics: bool = Field(
+        default=False, description="Look up lyrics the files lack on LRCLIB when they are opened"
+    )
+    online_artists: bool = Field(
+        default=False,
+        description="Look up an artist's biography (Wikipedia) and similar artists (Deezer) when "
+        "the artist is opened",
+    )
     organiser_pattern: str = Field(
         default="{albumartist}/{album}/[{disc}-][{track:02} - ]{title}", max_length=500
     )
@@ -165,6 +177,11 @@ class LibrarySettingsChange(LibrarySettings):
     folder_art_names: list[str] = Field(default=[], max_length=64)
 
 
+class LoudnessOut(BaseModel):
+    untagged: int = Field(description="Tracks without ReplayGain tags")
+    left: int = Field(description="Those not measured yet")
+
+
 class ScanRequest(BaseModel):
     root_id: int | None = None
     full: bool = False
@@ -252,6 +269,9 @@ class TrackRow(TrackOut):
     loved: bool
     play_count: int
     last_played: datetime | None
+    virtual: list[str] | None = Field(
+        default=None, description="The virtual tags asked for, in the order of the request"
+    )
 
 
 class QueryPage(Page[TrackRow]):

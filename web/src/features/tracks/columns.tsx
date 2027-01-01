@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CellContext, ColumnDef } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, Columns3, Eye, EyeOff, Heart } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { TrackRow } from '@/features/library/api'
 import { formatDuration, starsText } from '@/features/library/format'
 import { ViewControl } from '@/features/shell/view-menu'
+import { VIRTUAL, virtualId, virtualLabel, type VirtualTag } from '@/features/tracks/virtual-tags'
+import { VirtualTagsDialog } from '@/features/tracks/virtual-tags-dialog'
 import { getUserSettings, putUserSetting, savedSettings } from '@/lib/user-settings'
 
 export interface ColumnMeta {
@@ -114,6 +116,15 @@ export const COLUMNS: ColumnDef<TrackRow>[] = [
   { id: 'path', accessorKey: 'path', size: 320, meta: { label: 'Path', mono: true } },
 ]
 
+/** The user's virtual tags as columns; the server answers their values in the same order. */
+export const virtualColumns = (tags: VirtualTag[]): ColumnDef<TrackRow>[] =>
+  tags.map((tag, i) => ({
+    id: virtualId(tag),
+    accessorFn: (t) => t.virtual?.[i] ?? '',
+    size: 180,
+    meta: { label: tag.name },
+  }))
+
 /** A cell's content for a row, without TanStack's row model (rows come from sparse pages). */
 export function cellContent(col: ColumnDef<TrackRow>, t: TrackRow): ReactNode {
   const value =
@@ -145,7 +156,9 @@ export function formatValue(id: string, v: string | number | boolean): string {
 
 export const COLUMN_IDS = COLUMNS.map((c) => c.id as string)
 export const columnLabel = (id: string) =>
-  (COLUMNS.find((c) => c.id === id)?.meta as ColumnMeta | undefined)?.label ?? id
+  id.startsWith(VIRTUAL)
+    ? virtualLabel(id)
+    : ((COLUMNS.find((c) => c.id === id)?.meta as ColumnMeta | undefined)?.label ?? id)
 
 export interface ColumnLayout {
   order: string[]
@@ -199,13 +212,23 @@ export const FOLDER_LAYOUT: ColumnLayout = {
   widths: {},
 }
 
+/** `defaults` with the virtual tags last, shown on wide screens. */
+export const withVirtual = (defaults: ColumnLayout, tags: VirtualTag[], phone: boolean): ColumnLayout => {
+  const ids = tags.map(virtualId)
+  return {
+    ...defaults,
+    order: [...defaults.order, ...ids],
+    hidden: phone ? [...defaults.hidden, ...ids] : defaults.hidden,
+  }
+}
+
 /** Accept a stored layout, dropping unknown columns and appending new ones. */
 export function parseLayout(v: unknown, defaults: ColumnLayout = DEFAULT_LAYOUT): ColumnLayout {
   if (!v || typeof v !== 'object') return defaults
   const l = v as Partial<ColumnLayout>
-  const known = new Set(COLUMN_IDS)
+  const known = new Set(defaults.order)
   const order = Array.isArray(l.order) ? l.order.filter((id) => known.has(id)) : []
-  const missing = COLUMN_IDS.filter((id) => !order.includes(id))
+  const missing = defaults.order.filter((id) => !order.includes(id))
   const hidden = Array.isArray(l.hidden) ? l.hidden.filter((id) => known.has(id)) : defaults.hidden
   const widths: Record<string, number> = {}
   for (const [k, w] of Object.entries(l.widths ?? {})) {
@@ -261,6 +284,7 @@ export function ColumnChooser({
   defaults = DEFAULT_LAYOUT,
   resizable = true,
   phone = false,
+  virtual = false,
 }: {
   layout: ColumnLayout
   onChange: (l: ColumnLayout) => void
@@ -268,7 +292,10 @@ export function ColumnChooser({
   resizable?: boolean
   /** Shown on phones too (the Tracks tab's table view); elsewhere they have fixed columns. */
   phone?: boolean
+  /** Offer the user's virtual tags. */
+  virtual?: boolean
 }) {
+  const [editing, setEditing] = useState(false)
   function move(i: number, by: number) {
     const order = [...layout.order]
     const j = i + by
@@ -280,7 +307,7 @@ export function ColumnChooser({
     const hidden = layout.hidden.includes(id) ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id]
     if (hidden.length < layout.order.length) onChange({ ...layout, hidden })
   }
-  return (
+  const control = (
     <ViewControl id="view" Icon={Columns3} label="Columns" className={phone ? undefined : 'max-sm:hidden'}>
       {(trigger, panel) => (
         <Popover {...panel.root}>
@@ -352,9 +379,20 @@ export function ColumnChooser({
             <p className="mt-2 text-[12px] text-muted-foreground">
               {resizable && 'Drag a header’s right edge to resize. '}Saved to your account.
             </p>
+            {virtual && (
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => setEditing(true)}>
+                Virtual tags…
+              </Button>
+            )}
           </PopoverContent>
         </Popover>
       )}
     </ViewControl>
+  )
+  return (
+    <>
+      {control}
+      {virtual && <VirtualTagsDialog open={editing} onClose={() => setEditing(false)} />}
+    </>
   )
 }

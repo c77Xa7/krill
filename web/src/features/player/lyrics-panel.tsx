@@ -44,38 +44,48 @@ export function LyricsPanel({ large = false }: { large?: boolean }) {
     activeRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [active])
 
+  const from = lyrics.data?.source === 'online' && (
+    <p className="mt-4 text-[13px] text-muted-foreground">Lyrics from LRCLIB</p>
+  )
+
   if (!t) return <p className="text-muted-foreground">Play something to see its lyrics.</p>
   if (lyrics.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (lyrics.isError) return <p className="text-muted-foreground">{lyrics.error.message}</p>
   if (synced?.length) {
     return (
-      <ol aria-label="Lyrics" className={cn('flex flex-col gap-1', large ? 'text-2xl' : 'text-[15px]')}>
-        {synced.map((l, i) => (
-          <li
-            key={i}
-            ref={i === active ? activeRef : undefined}
-            aria-current={i === active ? 'true' : undefined}
-          >
-            <button
-              type="button"
-              onClick={() => player.seek(l.time_ms / 1000)}
-              className={cn(
-                'w-full rounded-md px-1 text-left font-medium transition-colors',
-                i === active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
+      <>
+        <ol aria-label="Lyrics" className={cn('flex flex-col gap-1', large ? 'text-2xl' : 'text-[15px]')}>
+          {synced.map((l, i) => (
+            <li
+              key={i}
+              ref={i === active ? activeRef : undefined}
+              aria-current={i === active ? 'true' : undefined}
             >
-              {l.text || '♪'}
-            </button>
-          </li>
-        ))}
-      </ol>
+              <button
+                type="button"
+                onClick={() => player.seek(l.time_ms / 1000)}
+                className={cn(
+                  'w-full rounded-md px-1 text-left font-medium transition-colors',
+                  i === active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {l.text || '♪'}
+              </button>
+            </li>
+          ))}
+        </ol>
+        {from}
+      </>
     )
   }
   if (lyrics.data?.plain) {
     return (
-      <p className={cn('whitespace-pre-line', large ? 'text-xl' : 'text-[15px]')} aria-label="Lyrics">
-        {lyrics.data.plain}
-      </p>
+      <>
+        <p className={cn('whitespace-pre-line', large ? 'text-xl' : 'text-[15px]')} aria-label="Lyrics">
+          {lyrics.data.plain}
+        </p>
+        {from}
+      </>
     )
   }
   return <p className="text-muted-foreground">No lyrics for this track.</p>

@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRightLeft, GripVertical, Volume2, X } from 'lucide-react'
+import { ArrowRightLeft, GripVertical, InfinityIcon, Volume2, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { TrackArt } from '@/features/library/cover'
@@ -44,6 +44,7 @@ function useTranscoded(trackIds: number[]): Map<number, string> {
 export function QueuePanel() {
   const s = usePlayer()
   const q = s.queue
+  const dj = s.autoDj || s.dj !== null
   const keys = q.items.map((i) => i.key)
   const transcoded = useTranscoded(q.items.map((i) => i.track.id))
   const sensors = useSensors(
@@ -63,10 +64,23 @@ export function QueuePanel() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 text-[13px]">
         <span className="text-muted-foreground">{plural(q.items.length, 'track')}</span>
-        <Button variant="ghost" size="sm" onClick={() => player.clear()}>
-          Clear
-        </Button>
+        <span className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={dj}
+            title="Go on with similar tracks when the queue ends"
+            className={cn(dj && 'text-primary')}
+            onClick={() => player.setAutoDj(!dj)}
+          >
+            <InfinityIcon aria-hidden="true" /> Auto-DJ
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => player.clear()}>
+            Clear
+          </Button>
+        </span>
       </div>
+      {s.dj && <p className="text-[13px] text-muted-foreground">Auto-DJ plays {s.dj.label}.</p>}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -152,6 +166,13 @@ function QueueRow({
             {t.artist ?? 'Unknown artist'}
           </span>
         </span>
+        {item.auto && (
+          <InfinityIcon
+            role="img"
+            aria-label="Added by Auto-DJ"
+            className="size-3.5 shrink-0 text-muted-foreground"
+          />
+        )}
         {transcodeLabel && (
           <ArrowRightLeft
             role="img"

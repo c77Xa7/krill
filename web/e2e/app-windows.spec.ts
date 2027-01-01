@@ -32,6 +32,8 @@ test.beforeEach(async ({ page }) => {
           }
           case 'cast_start':
             return [{ type: 'devices', devices: [] }]
+          case 'audio_devices':
+            return [{ id: 'dac', name: 'My DAC' }]
           case 'plugin:app|version':
             return '0.1.0'
           case 'plugin:autostart|is_enabled':
@@ -114,6 +116,36 @@ test('connects over HTTP after the warning, keeps a device token and signs out',
   expect(await page.evaluate(() => sessionStorage.getItem('fake.credman'))).toBeNull()
   const after = await (await request.get('/api/auth/device-tokens', { headers: auth })).json()
   expect(after.map((d: { name: string }) => d.name)).not.toContain('Krill for Windows')
+})
+
+// Decision 242: the app's own player in Rust, here only the orders it gets.
+test('plays through the chosen output while exclusive output is on', async ({ page, token, baseURL }) => {
+  await page.addInitScript(
+    ([url, tok]) => sessionStorage.setItem('fake.credman', JSON.stringify({ serverUrl: url, token: tok })),
+    [baseURL, token],
+  )
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Playback and Streaming' }).click()
+  await openSection(page, 'Playback')
+  const section = page.getByRole('dialog', { name: 'Playback and Streaming' })
+  await section.getByRole('checkbox', { name: /^Exclusive output/ }).check()
+  await section.getByLabel('Output', { exact: true }).selectOption('My DAC')
+  await expect(section.getByText('The device is in use only while music plays.')).toBeVisible()
+  expect(await axe(page)).toEqual([])
+  await page.goto('/tracks')
+  await page.getByRole('row').nth(3).dblclick()
+  const load = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __calls: [string, unknown][] }).__calls.find(
+          ([c]) => c === 'audio_load',
+        )?.[1] ?? null,
+    )
+  await expect.poll(load).toMatchObject({ device: 'dac', start: 0, play: true })
+  const { source } = (await load()) as { source: { url: string } }
+  expect(source.url.startsWith(`${baseURL}/api/`)).toBe(true)
+  // It comes to the app's player in the same words as to a browser.
+  expect((await page.request.get(source.url)).status()).toBe(200)
 })
 
 test('on Linux it calls itself Krill for Linux', async ({ page, token, baseURL }) => {

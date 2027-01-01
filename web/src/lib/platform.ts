@@ -78,7 +78,8 @@ export interface DownloadedTrack extends DownloadTrack {
 export interface DownloadList {
   tracks: DownloadedTrack[]
   collections: {
-    kind: 'album' | 'playlist' | 'tracks'
+    /** `played`: kept by "Keep played music". */
+    kind: 'album' | 'playlist' | 'tracks' | 'played'
     id: number
     title: string
     subtitle: string | null
@@ -87,6 +88,8 @@ export interface DownloadList {
   bytes: number
   freeBytes: number
   wifiOnly: boolean
+  /** Bytes "Keep played music" may take; 0 is off. */
+  keepPlayed: number
   /** Downloads wait for Wi-Fi (or any network). */
   waitingForNetwork: boolean
 }
@@ -97,6 +100,17 @@ export interface LocalSource {
   transcoded: boolean
   duration: number | null
   replaygain: ReplayGainTags | null
+}
+
+export interface BitPerfect {
+  /** Android 14 or newer. */
+  supported: boolean
+  enabled: boolean
+  /** The USB DAC the music goes to, if one is connected. */
+  device: string | null
+  /** The sample rates it takes bit-perfect. None: the phone does not offer it for this DAC. */
+  rates: number[]
+  playing: { rate: number; bits: number } | null
 }
 
 export interface NativeCast {
@@ -137,6 +151,11 @@ export interface KrillPlayerPlugin {
   setVolume(options: { volume: number }): Promise<void>
   /** Kept on the phone, so it also applies to what Android Auto plays (M14). Null is off. */
   setEqualizer(options: { curve: { preamp: number; gains: number[] } | null }): Promise<void>
+  /** Kept on the phone for what Android Auto plays. */
+  setPlayback(options: { crossfade: number; autoDj: boolean }): Promise<void>
+  /** Bit-perfect output to a USB DAC; also for what Android Auto plays. */
+  getBitPerfect(): Promise<BitPerfect>
+  setBitPerfect(options: { enabled: boolean }): Promise<void>
   /** The sleep timer: pause at this time (ms since 1970), whatever plays. Null is off. */
   setSleep(options: { at: number | null }): Promise<void>
   getState(): Promise<NativeState>
@@ -150,8 +169,13 @@ export interface KrillPlayerPlugin {
   removeDownloads(options: { collection?: { kind: string; id: number }; trackIds?: number[] }): Promise<void>
   removeAllDownloads(): Promise<void>
   setWifiOnly(options: { wifiOnly: boolean }): Promise<void>
+  setKeepPlayed(options: { bytes: number }): Promise<void>
   /** Saves a file from the server in the phone's Downloads folder (Android's own downloader). */
   saveFile(options: { url: string; name: string }): Promise<void>
+  /** Saves a file made by the web app (base64) in the phone's Downloads folder. */
+  saveData(options: { data: string; name: string; type: string }): Promise<void>
+  /** Puts a PNG (base64) on Android's clipboard, which a web view may not. */
+  copyImage(options: { data: string }): Promise<void>
   /** The image on Android's clipboard, which a web view may not read; null when it holds none. */
   readClipboardImage(): Promise<{ image: { type: string; data: string } | null }>
   localSource(options: { trackId: number }): Promise<{ source: LocalSource | null }>
@@ -181,6 +205,7 @@ export interface KrillPlayerPlugin {
   addListener(event: 'network', handler: (e: NativeNetwork) => void): Promise<PluginListenerHandle>
   addListener(event: 'downloads', handler: () => void): Promise<PluginListenerHandle>
   addListener(event: 'pending', handler: (e: { count: number }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'bitPerfect', handler: (e: BitPerfect) => void): Promise<PluginListenerHandle>
   addListener(event: 'cast', handler: (e: NativeCast) => void): Promise<PluginListenerHandle>
   /** Text shared to Krill from another app; one shared before anything listens waits for it. */
   addListener(event: 'shared', handler: (e: { text: string }) => void): Promise<PluginListenerHandle>

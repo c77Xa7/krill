@@ -26,6 +26,9 @@ class TrackQueryPage(TrackQuery):
     # Ignored when cursor is given.
     offset: int = Field(default=0, ge=0, le=10_000_000)
     with_total: bool = False
+    virtual: list[Annotated[str, Field(max_length=250)]] = Field(
+        default=[], max_length=10, description="Patterns of virtual tags to answer with"
+    )
 
 
 @router.post("/tracks/query")
@@ -39,12 +42,16 @@ async def query_tracks(body: TrackQueryPage, auth: CurrentAuth, db: DbSession) -
         with_total=body.with_total,
         offset=body.offset,
     )
-    return QueryPage(items=[track_row(t, pm) for t, pm in rows], next_cursor=nxt, total=total)
+    items = [track_row(t, pm) for t, pm in rows]
+    values = await engine.virtual_values(db, auth[0].id, [t.id for t in items], body.virtual)
+    for t in items:
+        t.virtual = values.get(t.id)
+    return QueryPage(items=items, next_cursor=nxt, total=total)
 
 
 class ColumnValuesRequest(BaseModel):
     query: TrackQuery = Field(default_factory=TrackQuery)
-    field: str = Field(max_length=80)
+    field: str = Field(max_length=engine.MAX_FIELD)
     search: str | None = Field(default=None, max_length=200)
     limit: int = Field(default=500, ge=1, le=1000)
 

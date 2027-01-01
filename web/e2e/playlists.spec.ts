@@ -167,25 +167,63 @@ test('manage a playlist of albums', async ({ signedIn: page, request, token }) =
 
     // The same with arrows.
     await page.getByRole('button', { name: 'More playlist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Move albums…' }).click()
-    const move = page.getByRole('dialog', { name: 'Move Albums' })
+    await page.getByRole('menuitem', { name: 'Move and rank albums…' }).click()
+    const move = page.getByRole('dialog', { name: 'Move and Rank Albums' })
     await move.getByRole('button', { name: `Move ${albums[0].title} up` }).click()
     await move.getByRole('button', { name: `Move ${albums[0].title} up` }).click()
+    await move.getByLabel('Number the albums').check()
     expect(await axe(page)).toEqual([])
     await page.screenshot({ path: 'test-results/screens/playlist-move.png' })
     await move.getByRole('button', { name: 'Save' }).click()
     await expect(move).toBeHidden()
     await expect.poll(order).toEqual([a, b, c, d])
 
+    // Ranked: every cover has its number (decision 243).
+    for (const [i, x] of albums.entries()) await expect(cover(x.title)).toContainText(`Rank ${i + 1}`)
+    expect(await axe(page)).toEqual([])
+    await page.screenshot({ path: 'test-results/screens/playlist-ranked.png' })
+
+    // On a narrow phone Play and Shuffle share a row, on the screen.
+    await page.setViewportSize({ width: 360, height: 800 })
+    const [play, shuffle] = await Promise.all(
+      [/^Play “/, /^Shuffle “/].map((name) => page.getByRole('button', { name }).boundingBox()),
+    )
+    expect(shuffle?.y).toBe(play?.y)
+    expect((shuffle?.x ?? 999) + (shuffle?.width ?? 0)).toBeLessThanOrEqual(360 - 24)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
     // Its albums as text.
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.getByRole('button', { name: 'More playlist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Copy', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Album list' }).click()
     await expect(page.getByText('Copied 4 albums')).toBeVisible()
     const text = await page.evaluate(() => navigator.clipboard.readText())
     expect(text.split('\n')).toHaveLength(4)
-    expect(text.split('\n')[0]).toContain(` - ${albums[0].title}`)
+    expect(text.split('\n')[0]).toMatch(/^1\. .* - /)
+
+    // And as a picture (decision 244): to copy, and to save.
+    const share = async () => {
+      await page.getByRole('button', { name: 'More playlist actions' }).click()
+      await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Chart image…' }).click()
+    }
+    await share()
+    const chart = page.getByRole('dialog', { name: 'Chart Image' })
+    await expect(chart.getByRole('img')).toBeVisible()
+    expect(await axe(page)).toEqual([])
+    await page.screenshot({ path: 'test-results/screens/playlist-chart.png' })
+    await chart.getByRole('button', { name: 'Copy' }).click()
+    await expect(page.getByText('Copied the picture')).toBeVisible()
+    expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual([
+      'image/png',
+    ])
+    const saving = page.waitForEvent('download')
+    await chart.getByRole('button', { name: 'Save' }).click()
+    const saved = await saving
+    expect(saved.suggestedFilename()).toBe('E2E albums.png')
+    await saved.saveAs('test-results/screens/chart.png')
+    await page.keyboard.press('Escape')
 
     // An album comes out by its own menu, then goes in again without a warning, then with one.
     await cover(albums[3].title).click({ button: 'right' })

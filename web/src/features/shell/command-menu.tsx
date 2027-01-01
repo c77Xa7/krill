@@ -77,13 +77,19 @@ const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () =>
   { label: 'Library Folders', keywords: 'roots music folders add remove rename mount', needs: isOwner },
   {
     label: 'Scanning',
-    keywords: 'scan rescan interval schedule watch hash recent scans errors',
+    keywords:
+      'loudness volume levelling replaygain scan rescan interval schedule watch hash recent scans errors',
     needs: isOwner,
   },
   { label: 'Genres, Moods and Styles', keywords: 'genre mood style list vocabulary rename', needs: isOwner },
   {
     label: 'Pictures',
     keywords: 'find artist label album artwork covers images online',
+    needs: isOwner,
+  },
+  {
+    label: 'Lyrics and Artists',
+    keywords: 'online lrclib words biography wikipedia similar deezer',
     needs: isOwner,
   },
   {
@@ -108,7 +114,10 @@ const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () =>
     keywords: 'rating play count storage mode file database both',
     needs: isOwner,
   },
-  { label: 'Playback', keywords: 'replaygain pre-amp gapless crossfade volume' },
+  {
+    label: 'Playback',
+    keywords: 'replaygain pre-amp gapless crossfade volume auto-dj endless autoplay similar',
+  },
   { label: 'Transcoding', keywords: 'bitrate format cache size this device server transcodes' },
   { label: 'Scrobbling', keywords: 'last.fm lastfm listenbrainz user token scrobble' },
   { label: 'Assistant', keywords: 'ai openrouter api key model ask without asking' },

@@ -16,6 +16,8 @@ TRANSCODE = "transcode"
 LOOKUP_JOBS = frozenset({"tag_search", "musicbrainz_lookup"})
 # Lookups over the whole library, a request a second: hours, so they have a lane to themselves.
 SLOW_JOBS = frozenset({"health_lookup", "find_covers"})
+# Decodes every track without gain tags: hours, beside everything else.
+MEASURE_JOBS = frozenset({"measure_loudness"})
 # Jobs that change files. Only one runs at a time, on any worker (one tagging process at once);
 # the others wait in the queue, and the UI shows them as waiting.
 FILE_JOBS = frozenset(
@@ -32,7 +34,7 @@ FILE_JOBS = frozenset(
 # Jobs that read every file. They take minutes, so they let a file job go first: at a checkpoint
 # they pause (JobContext.give_way, `progress.paused`) until it is done. Only then is it claimed, so
 # the two never touch the files at the same time.
-SCAN_JOBS = frozenset({"scan", "hash_tracks"})
+SCAN_JOBS = frozenset({"scan", "hash_tracks"}) | MEASURE_JOBS
 # Serialises claims of non-transcode jobs, so two workers never both see no file job running.
 CLAIM_LOCK = 0x6B72696C6C  # "krill"
 
@@ -117,6 +119,7 @@ async def claim(
     lookup: bool = False,
     files: bool = False,
     slow: bool = False,
+    measure: bool = False,
 ) -> Job | None:
     """Claim the next runnable job. Concurrent workers never get the same job.
 
@@ -124,7 +127,8 @@ async def claim(
     resumable handlers such as the scanner pick up where they stopped. Transcodes have their
     own lanes (`transcode=True`) so a long scan never holds up playback, and vice versa.
     With `lookup=True` only lookups are claimed, with `files=True` only file-changing jobs
-    (FILE_JOBS); the main lane takes those too when it is free. SLOW_JOBS go to `slow=True` only.
+    (FILE_JOBS); the main lane takes those too when it is free. SLOW_JOBS go to `slow=True`
+    only, and MEASURE_JOBS to `measure=True`.
     A file-changing job is not claimed while another one, or a scan that has not paused for it, is
     running; nor a scan during one.
     """
@@ -140,6 +144,7 @@ async def claim(
             Job.type.in_(LOOKUP_JOBS) if lookup else true(),
             Job.type.in_(FILE_JOBS) if files else true(),
             Job.type.in_(SLOW_JOBS) if slow else Job.type.not_in(SLOW_JOBS),
+            Job.type.in_(MEASURE_JOBS) if measure else Job.type.not_in(MEASURE_JOBS),
             or_(Job.type.not_in(FILE_JOBS | SCAN_JOBS), ~file_job_running),
             or_(Job.type.not_in(FILE_JOBS), ~_running(SCAN_JOBS, now, unpaused=True)),
             or_(

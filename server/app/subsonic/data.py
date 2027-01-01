@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.library import loudness
 from app.library.models import Album, Artist, PersonalMetadata, Track, TrackArtist
 from app.stream.router import MEDIA_TYPES
 from app.subsonic.response import NOT_FOUND, SubsonicError
@@ -73,9 +74,10 @@ def song(
     cover = sid("al", t.album_id) if t.album_id and album_art else None
     if t.has_embedded_art:
         cover = sid("tr", t.id)
+    measured = loudness.gain(t) if t.rg_track_gain is None else (t.rg_track_gain, t.rg_track_peak)
     rg = {
-        "trackGain": t.rg_track_gain,
-        "trackPeak": t.rg_track_peak,
+        "trackGain": measured[0],
+        "trackPeak": measured[1],
         "albumGain": t.rg_album_gain,
         "albumPeak": t.rg_album_peak,
     }

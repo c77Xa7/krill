@@ -1012,6 +1012,31 @@
         ]
       }
     },
+    "/api/library/loudness": {
+      "get": {
+        "tags": ["library"],
+        "summary": "Get Loudness",
+        "description": "How far measuring loudness has come.",
+        "operationId": "get_loudness",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoudnessOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/library/trash": {
       "get": {
         "tags": ["library"],
@@ -6121,6 +6146,80 @@
         }
       }
     },
+    "/api/tracks/similar": {
+      "post": {
+        "tags": ["playback"],
+        "summary": "Similar Tracks",
+        "description": "Auto-DJ: what to play next, picked from tags, the profile's ratings and its plays.",
+        "operationId": "similar_tracks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrackRow"
+                  },
+                  "type": "array",
+                  "title": "Response Similar Tracks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/auto-dj": {
+      "get": {
+        "tags": ["playback"],
+        "summary": "Auto Dj Choices",
+        "description": "The genres and decades Auto-DJ can play.",
+        "operationId": "auto_dj_choices",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DjChoices"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/tracks/{track_id}/lyrics": {
       "get": {
         "tags": ["playback"],
@@ -6149,6 +6248,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LyricsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/artists/{artist_id}/about": {
+      "get": {
+        "tags": ["playback"],
+        "summary": "Artist About",
+        "description": "The artist's biography (Wikipedia) and similar artists (Deezer), those in the library\nfirst. Empty while the owner has this turned off.",
+        "operationId": "artist_about",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Artist Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistAbout"
                 }
               }
             }
@@ -10698,6 +10843,30 @@
         "required": ["target", "source"],
         "title": "ArtRequest"
       },
+      "ArtistAbout": {
+        "properties": {
+          "biography": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Biography"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarArtist"
+            },
+            "type": "array",
+            "title": "Similar"
+          }
+        },
+        "type": "object",
+        "required": ["biography", "similar"],
+        "title": "ArtistAbout"
+      },
       "ArtistDetail": {
         "properties": {
           "id": {
@@ -11130,6 +11299,21 @@
         "type": "object",
         "required": ["target", "ops"],
         "title": "BatchRequest"
+      },
+      "Biography": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": ["text", "url"],
+        "title": "Biography"
       },
       "BiometricIn": {
         "properties": {
@@ -11692,7 +11876,7 @@
           },
           "field": {
             "type": "string",
-            "maxLength": 80,
+            "maxLength": 300,
             "title": "Field"
           },
           "search": {
@@ -12150,6 +12334,21 @@
         "title": "CustomRule",
         "description": "A rule the user made: an album breaks it when any (or every) track matches a filter, or\nwhen its tracks do not all have the same value in a field."
       },
+      "DecadeChoice": {
+        "properties": {
+          "decade": {
+            "type": "integer",
+            "title": "Decade"
+          },
+          "tracks": {
+            "type": "integer",
+            "title": "Tracks"
+          }
+        },
+        "type": "object",
+        "required": ["decade", "tracks"],
+        "title": "DecadeChoice"
+      },
       "Decision": {
         "properties": {
           "track_id": {
@@ -12328,6 +12527,29 @@
         "type": "object",
         "required": ["id", "name", "created_at", "last_used_at"],
         "title": "DeviceTokenOut"
+      },
+      "DjChoices": {
+        "properties": {
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/GenreChoice"
+            },
+            "type": "array",
+            "title": "Genres",
+            "description": "Most tracks first"
+          },
+          "decades": {
+            "items": {
+              "$ref": "#/components/schemas/DecadeChoice"
+            },
+            "type": "array",
+            "title": "Decades",
+            "description": "Newest first"
+          }
+        },
+        "type": "object",
+        "required": ["genres", "decades"],
+        "title": "DjChoices"
       },
       "EachOp": {
         "properties": {
@@ -13322,6 +13544,21 @@
         ],
         "title": "FuzzyRow"
       },
+      "GenreChoice": {
+        "properties": {
+          "genre": {
+            "type": "string",
+            "title": "Genre"
+          },
+          "tracks": {
+            "type": "integer",
+            "title": "Tracks"
+          }
+        },
+        "type": "object",
+        "required": ["genre", "tracks"],
+        "title": "GenreChoice"
+      },
       "Group-Input": {
         "properties": {
           "op": {
@@ -13932,6 +14169,24 @@
             "description": "Delete files for good instead of moving them to Krill's trash; undo cannot bring them back",
             "default": false
           },
+          "measure_loudness": {
+            "type": "boolean",
+            "title": "Measure Loudness",
+            "description": "Measure the loudness of tracks without ReplayGain tags, for volume levelling",
+            "default": false
+          },
+          "online_lyrics": {
+            "type": "boolean",
+            "title": "Online Lyrics",
+            "description": "Look up lyrics the files lack on LRCLIB when they are opened",
+            "default": false
+          },
+          "online_artists": {
+            "type": "boolean",
+            "title": "Online Artists",
+            "description": "Look up an artist's biography (Wikipedia) and similar artists (Deezer) when the artist is opened",
+            "default": false
+          },
           "organiser_pattern": {
             "type": "string",
             "maxLength": 500,
@@ -14066,6 +14321,24 @@
             "type": "boolean",
             "title": "Bypass Trash",
             "description": "Delete files for good instead of moving them to Krill's trash; undo cannot bring them back",
+            "default": false
+          },
+          "measure_loudness": {
+            "type": "boolean",
+            "title": "Measure Loudness",
+            "description": "Measure the loudness of tracks without ReplayGain tags, for volume levelling",
+            "default": false
+          },
+          "online_lyrics": {
+            "type": "boolean",
+            "title": "Online Lyrics",
+            "description": "Look up lyrics the files lack on LRCLIB when they are opened",
+            "default": false
+          },
+          "online_artists": {
+            "type": "boolean",
+            "title": "Online Artists",
+            "description": "Look up an artist's biography (Wikipedia) and similar artists (Deezer) when the artist is opened",
             "default": false
           },
           "organiser_pattern": {
@@ -14335,6 +14608,23 @@
         "required": ["what"],
         "title": "LookupAll"
       },
+      "LoudnessOut": {
+        "properties": {
+          "untagged": {
+            "type": "integer",
+            "title": "Untagged",
+            "description": "Tracks without ReplayGain tags"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left",
+            "description": "Those not measured yet"
+          }
+        },
+        "type": "object",
+        "required": ["untagged", "left"],
+        "title": "LoudnessOut"
+      },
       "LyricLine": {
         "properties": {
           "time_ms": {
@@ -14379,7 +14669,7 @@
           },
           "source": {
             "type": "string",
-            "enum": ["sidecar", "embedded"],
+            "enum": ["sidecar", "embedded", "online"],
             "title": "Source"
           }
         },
@@ -16202,6 +16492,11 @@
             ],
             "title": "Folder Id"
           },
+          "ranked": {
+            "type": "boolean",
+            "title": "Ranked",
+            "description": "Its albums are numbered by their place in it"
+          },
           "has_picture": {
             "type": "boolean",
             "title": "Has Picture",
@@ -16235,6 +16530,7 @@
           "limit",
           "track_count",
           "folder_id",
+          "ranked",
           "has_picture",
           "cover_album_ids",
           "created_at",
@@ -16293,6 +16589,18 @@
             ],
             "title": "Folder Id",
             "description": "0 takes it out of its folder"
+          },
+          "ranked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ranked",
+            "description": "Manual playlists: number its albums"
           }
         },
         "type": "object",
@@ -17056,7 +17364,7 @@
         "properties": {
           "field": {
             "type": "string",
-            "maxLength": 80,
+            "maxLength": 300,
             "title": "Field"
           },
           "op": {
@@ -18053,11 +18361,113 @@
         "required": ["sign_in"],
         "title": "SignInChange"
       },
+      "SimilarArtist": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "artist_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist Id"
+          }
+        },
+        "type": "object",
+        "required": ["name", "artist_id"],
+        "title": "SimilarArtist"
+      },
+      "SimilarIn": {
+        "properties": {
+          "track_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Track Ids"
+          },
+          "album_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album Id"
+          },
+          "artist_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist Id"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "decade": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decade",
+            "description": "Its first year: 1990"
+          },
+          "exclude": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Exclude",
+            "description": "Tracks already queued, in play order"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 25
+          }
+        },
+        "type": "object",
+        "title": "SimilarIn",
+        "description": "What to go on: seed tracks, an album or an artist, or a genre or decade to stay within."
+      },
       "SortKey": {
         "properties": {
           "field": {
             "type": "string",
-            "maxLength": 80,
+            "maxLength": 300,
             "title": "Field"
           },
           "desc": {
@@ -20366,6 +20776,17 @@
             "type": "boolean",
             "title": "With Total",
             "default": false
+          },
+          "virtual": {
+            "items": {
+              "type": "string",
+              "maxLength": 250
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Virtual",
+            "description": "Patterns of virtual tags to answer with",
+            "default": []
           }
         },
         "type": "object",
@@ -20601,6 +21022,21 @@
               }
             ],
             "title": "Last Played"
+          },
+          "virtual": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Virtual",
+            "description": "The virtual tags asked for, in the order of the request"
           }
         },
         "type": "object",

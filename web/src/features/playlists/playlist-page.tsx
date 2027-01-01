@@ -99,7 +99,7 @@ export function PlaylistPage() {
             name={p.name}
             detail={`${smart ? 'Smart playlist · ' : ''}${plural(p.track_count, 'track')}${smart && p.limit ? ` (limit ${p.limit})` : ''}`}
           >
-            <div role="toolbar" aria-label="Playlist" className="flex flex-wrap items-center gap-2">
+            <div role="toolbar" aria-label="Playlist" className="flex w-full flex-wrap items-center gap-2">
               <PlayAll tracks={(entries.data ?? []).map((e) => e.track)} label={`“${p.name}”`} />
               {/* Phones have these two in the menu only. */}
               <Button
@@ -165,7 +165,7 @@ export function PlaylistPage() {
 }
 
 /** The albums the playlist's tracks are on, in the order they first come up. With a mouse a cover
- * is dragged to its place; Move albums… in the menu does the same with arrows. */
+ * is dragged to its place; Move and rank albums… in the menu does the same with arrows. */
 function Albums({
   playlist,
   entries,
@@ -223,6 +223,7 @@ function Albums({
   const grid = (
     <AlbumGrid
       albums={albums}
+      rank={playlist.ranked ? (_, i) => i + 1 : undefined}
       Item={manual && !phone ? DragItem : undefined}
       actions={(a) => ({
         ...albumActions(a),

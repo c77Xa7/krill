@@ -75,16 +75,39 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
+fn tls() -> TlsConfig {
+    TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build()
+}
+
+/// For a track (audio/source.rs): only the answer must come in time, its body takes as long as it does.
+/// No redirects: one would take the pass elsewhere.
+#[cfg(windows)]
+pub fn stream_http() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .tls_config(tls())
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+/// The header that lets a request outside the web view through Access, if this address needs one.
+#[cfg(windows)]
+pub fn pass_header(app: &AppHandle, url: &str) -> Option<(&'static str, String)> {
+    Some((HEADER, app.state::<Access>().token_for(url)?))
+}
+
 /// Requests outside the web view: Windows' own certificate store. With no `redirects` allowed, a
 /// redirect is an answer.
 pub fn http(timeout: Duration, redirects: u32) -> ureq::Agent {
     ureq::Agent::config_builder()
-        .tls_config(
-            TlsConfig::builder()
-                .provider(TlsProvider::NativeTls)
-                .root_certs(RootCerts::PlatformVerifier)
-                .build(),
-        )
+        .tls_config(tls())
         .timeout_global(Some(timeout))
         .max_redirects(redirects)
         .max_redirects_will_error(false)

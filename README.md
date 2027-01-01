@@ -51,7 +51,7 @@ one library that you can listen to anywhere, and put right when it's a mess.
     <td width="50%" valign="top">
       <img src="docs/readme/tile-playlist.webp" width="100%" alt="A playlist shown as album covers.">
       <h3>Playlists that suit albums</h3>
-      Manual and smart playlists, in folders, shown as covers or tracks. M3U in and out.
+      Manual and smart playlists, in folders, shown as covers or tracks. Rank the albums, share them as a chart image. M3U in and out.
     </td>
   </tr>
   <tr>
@@ -85,6 +85,12 @@ one library that you can listen to anywhere, and put right when it's a mess.
 | **MusicBee import** | Brings your ratings, play counts and playlists across |
 | **Play history** | Every play, and your top tracks, albums and artists |
 | **Scrobble** | To Last.fm and ListenBrainz |
+| **Auto-DJ** | Goes on without end with similar tracks, a genre or a decade |
+| **Crossfade** | 2 to 12 seconds between tracks, never within an album |
+| **Bit-perfect USB** | Android 14 and newer: music goes to a USB DAC unchanged, at its own sample rate |
+| **Exclusive output** | Windows app: music goes straight to the sound device (WASAPI), past Windows' mixer, at its own sample rate |
+| **Online lyrics and biographies** | Lyrics from LRCLIB, artist pages from Wikipedia and Deezer; off until you turn them on |
+| **Virtual tags** | Columns made from other tags, such as "{genre} {decade}s", that sort and filter |
 | **Sleep timer** | Pauses after a while, or when the track ends |
 | **New releases** | What the artists in your library put out lately |
 | **Profiles** | One library for several people, each with their own playlists and permissions |

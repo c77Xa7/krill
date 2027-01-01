@@ -349,6 +349,7 @@ OWN = {
     "POST /api/soundcloud/follows",
     "POST /api/subsonic/credentials",
     "POST /api/tracks/query",
+    "POST /api/tracks/similar",
     "POST /api/tracks/values",
     "POST /api/tracks/{track_id}/stream",
     "POST /api/transcode/decisions",

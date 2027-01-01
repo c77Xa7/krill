@@ -43,7 +43,13 @@ export const createSmartPlaylist = (
   )
 export const updatePlaylist = (
   id: number,
-  body: { name?: string; query?: TrackQuery; limit?: number | null; folderId?: number | null },
+  body: {
+    name?: string
+    query?: TrackQuery
+    limit?: number | null
+    folderId?: number | null
+    ranked?: boolean
+  },
 ) =>
   call(
     api().PATCH('/api/playlists/{playlist_id}', {
@@ -55,6 +61,7 @@ export const updatePlaylist = (
         limit: body.limit === undefined ? null : (body.limit ?? 0),
         // The same for the folder.
         folder_id: body.folderId === undefined ? null : (body.folderId ?? 0),
+        ranked: body.ranked ?? null,
       },
     }),
   )
@@ -181,13 +188,3 @@ export async function exportM3U(id: number, absolutePrefix: string | null): Prom
 
 export const importM3U = (name: string, content: string, mappings: PrefixMapping[]) =>
   call(api().POST('/api/playlists/import-m3u', { body: { name, content, mappings } }))
-
-/** Save text as a file through a temporary link. */
-export function downloadText(text: string, fileName: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'audio/x-mpegurl;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}

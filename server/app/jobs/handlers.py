@@ -17,6 +17,7 @@ def _registry() -> dict[str, Handler]:
     from app.library.find_covers import find_covers_job
     from app.library.health_mb import lookup_job as health_lookup
     from app.library.jobs import hash_tracks, scan
+    from app.library.loudness import measure_job as measure_loudness
     from app.library.musicbee import import_job as musicbee_import
     from app.library.musicbrainz import lookup_job as musicbrainz_lookup
     from app.library.organise import auto_organise_job
@@ -34,6 +35,7 @@ def _registry() -> dict[str, Handler]:
         "ping": ping,
         "scan": scan,
         "hash_tracks": hash_tracks,
+        "measure_loudness": measure_loudness,
         "write_tags": write_tags_job,
         "undo": undo_job,
         "personal_write": personal_write_job,

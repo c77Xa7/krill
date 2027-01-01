@@ -5,6 +5,7 @@ import {
   Combine,
   Download,
   HeartPulse,
+  InfinityIcon,
   LogOut,
   Menu,
   RefreshCw,
@@ -27,6 +28,7 @@ import { jobToast } from '@/features/plans/apply-toast'
 import { formatBytes } from '@/features/downloads/api'
 import { openCommandMenu } from '@/features/shell/command-menu'
 import { openAssistant } from '@/features/shell/context-panel'
+import { itemDialog } from '@/features/shell/item-actions'
 import { ModeSwitch } from '@/features/shell/mode-switch'
 import { useLocal } from '@/lib/connection'
 import { growInto } from '@/lib/item-transition'
@@ -129,12 +131,24 @@ export function AppMenu({
             <LinkTile to="/downloads" Icon={Download} label="Downloads" onGo={() => setOpen(false)} />
             {edits && <RescanButton onStart={() => setOpen(false)} />}
             {deletes && <EmptyTrashButton open={open} onDone={() => setOpen(false)} />}
-            {/* Across the grid: a seventh tile would stand alone. */}
-            <Button variant="outline" className="col-span-full h-12 text-[13px]" asChild>
-              <Link to="/play-history" onClick={() => setOpen(false)}>
-                <AudioLines aria-hidden="true" /> Play History
-              </Link>
-            </Button>
+            {/* Two across the grid: a seventh tile would stand alone. */}
+            <div className="col-span-full grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                className="h-12 text-[13px]"
+                onClick={() => {
+                  setOpen(false)
+                  itemDialog.open({ kind: 'auto-dj' })
+                }}
+              >
+                <InfinityIcon aria-hidden="true" /> Auto-DJ
+              </Button>
+              <Button variant="outline" className="h-12 text-[13px]" asChild>
+                <Link to="/play-history" onClick={() => setOpen(false)}>
+                  <AudioLines aria-hidden="true" /> Play History
+                </Link>
+              </Button>
+            </div>
           </div>
         )}
         <div data-menu-foot="" className="grid grid-cols-2 gap-2">

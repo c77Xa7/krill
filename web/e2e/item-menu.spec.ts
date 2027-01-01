@@ -160,8 +160,8 @@ test('a narrow window with a mouse: submenus beside the menu, or on top of it', 
       expect(s.y >= p.y + p.height - 1 || s.y + s.height <= p.y + 1).toBe(true)
       await parent.click()
       await expect(sub).toBeVisible()
-      // Another item of the menu, by its icon, closes the submenu.
-      const other = menu.getByRole('menuitem', { name: 'Add to playlist…' })
+      // Another item of the menu, by its icon, closes the submenu. One it does not cover.
+      const other = menu.getByRole('menuitem', { name: s.y < p.y ? 'Download as ZIP' : 'Add to playlist…' })
       const o = await box(other)
       await page.mouse.move(o.x + 12, o.y + o.height / 2, { steps: 8 })
       await expect(sub).toBeHidden()

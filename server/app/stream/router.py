@@ -14,9 +14,10 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentAuth, DbSession
-from app.library import writer
+from app.library import loudness, writer
 from app.library.models import Track
 from app.models import User
 from app.stream import cast, signing
@@ -197,6 +198,16 @@ def replaygain(t: Track) -> ReplayGain:
     return out
 
 
+async def levels(db: AsyncSession, t: Track) -> ReplayGain:
+    """The file's gain tags, or what Krill measured when it has none (decision 235)."""
+    out = replaygain(t)
+    if out.track_gain is None and out.album_gain is None:
+        out.track_gain, out.track_peak = loudness.gain(t)
+        if out.track_gain is not None:
+            out.album_gain, out.album_peak = await loudness.album_gain(db, t.album_id)
+    return out
+
+
 def stream_url(user_id: int, track_id: int, target: Target | None = None) -> tuple[str, int]:
     variant = target.variant if target else ""
     expires, sig = signing.make(user_id, track_id, variant)
@@ -236,7 +247,7 @@ async def stream_info(
         expires_at=datetime.fromtimestamp(expires, UTC),
         duration=t.duration,
         source=source_info(t, target),
-        replaygain=replaygain(t),
+        replaygain=await levels(db, t),
         content_type=media_type(t, target),
         cast_url=await cast.link(db, "stream", auth[0].id, t.id, target.variant if target else ""),
         art_url=await cast.link(db, "art", auth[0].id, t.id),

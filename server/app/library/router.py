@@ -13,7 +13,7 @@ from app.auth import access
 from app.auth.deps import CurrentAuth, DbSession
 from app.jobs import queue
 from app.jobs.queue import CLAIM_LOCK, FILE_JOBS
-from app.library import flags, folders, health_fix, roots, writer
+from app.library import flags, folders, health_fix, loudness, online, roots, writer
 from app.library import health_report as health
 from app.library.health_fix import FixAll, FixPreview
 from app.library.health_mb import LookupAll
@@ -26,6 +26,7 @@ from app.library.schemas import (
     JobOut,
     LibrarySettings,
     LibrarySettingsChange,
+    LoudnessOut,
     MountFolder,
     MountListing,
     Page,
@@ -47,6 +48,9 @@ _SETTING_KEYS = {
     "watcher_enabled": "library.watcher_enabled",
     "audio_extensions": "library.audio_extensions",
     "folder_art_names": "library.folder_art_names",
+    "measure_loudness": loudness.SETTING,
+    "online_lyrics": online.LYRICS,
+    "online_artists": online.ARTISTS,
     "read_only": "library.read_only",
     "bypass_trash": "library.bypass_trash",
     "organiser_pattern": "organiser.pattern",
@@ -161,8 +165,17 @@ async def put_library_settings(
     therefore never puts back an old value of something else, such as read-only mode."""
     for field in body.model_fields_set:
         await settings_service.set_value(db, _SETTING_KEYS[field], getattr(body, field))
+    if body.measure_loudness:
+        await loudness.enqueue_if_needed(db)
     await db.commit()
     return await get_library_settings(auth, db)
+
+
+@router.get("/loudness")
+async def get_loudness(_: CurrentAuth, db: DbSession) -> LoudnessOut:
+    """How far measuring loudness has come."""
+    untagged, left = await loudness.counts(db)
+    return LoudnessOut(untagged=untagged, left=left)
 
 
 @router.get("/trash")

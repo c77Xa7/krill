@@ -37,6 +37,13 @@ DEFAULTS: dict[str, Any] = {
         "album.png",
     ],
     "library.last_scheduled_scan": None,
+    # Measure the loudness of tracks without ReplayGain tags (library/loudness.py): hours of
+    # decoding for a big library, so off until the owner turns it on.
+    "library.measure_loudness": False,
+    # Look up lyrics the files lack, and artists' biographies and similar artists, online when
+    # someone opens them (library/online.py). Off: it tells other services what is played.
+    "online.lyrics": False,
+    "online.artists": False,
     # Blocks every file write at the writer (T2.5). On until the owner turns it off.
     "library.read_only": True,
     # Delete files for good instead of moving them to <data>/trash (decision 139). Undo cannot

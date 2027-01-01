@@ -283,6 +283,75 @@ describe.each([
     expect(player.getState().position).toBe(0)
   })
 
+  it('goes on with similar tracks when the queue runs out', async () => {
+    const { engine, player, api, flush, stored } = setup()
+    let n = 100
+    const similar = vi.fn<NonNullable<PlayerApi['similar']>>(async () =>
+      Array.from({ length: 25 }, () => track(n++)),
+    )
+    api.similar = similar
+    await player.playTracks([track(1), track(2)])
+    await flush()
+    expect(similar).not.toHaveBeenCalled() // off until asked for
+    player.setAutoDj(true)
+    await flush()
+    expect(similar).toHaveBeenCalledTimes(1)
+    expect(similar.mock.calls[0]).toMatchObject([{ track_ids: [1, 2] }, [1, 2]])
+    expect(ids(player.getState().queue)).toHaveLength(27)
+    expect(engine.next?.trackId).toBe(2)
+    expect(stored()?.autoDj).toBe(true)
+    // The user's own tracks go before Auto-DJ's, which are picked anew.
+    player.add([track(3)])
+    await flush()
+    expect(ids(player.getState().queue).slice(0, 4)).toEqual([1, 2, 3, 125])
+    player.setAutoDj(false)
+    expect(ids(player.getState().queue)).toEqual([1, 2, 3])
+    await flush()
+    expect(similar).toHaveBeenCalledTimes(2)
+  })
+
+  it('crossfades between albums, never within one', async () => {
+    const { engine, player, flush } = setup()
+    player.setCrossfade(6)
+    await player.playTracks([track(1), track(2), { ...track(3), album_id: 2 }])
+    await flush()
+    expect(engine.next?.fade).toBeUndefined() // the same album
+    engine.emit({ type: 'advanced', key: engine.next?.key as string })
+    await flush()
+    expect(engine.next).toMatchObject({ trackId: 3, fade: 6 })
+    player.setCrossfade(0)
+    await flush()
+    expect(engine.next?.fade).toBeUndefined()
+  })
+
+  it('plays similar tracks from a track, a genre, or the one playing now', async () => {
+    const { engine, player, api, flush } = setup()
+    let n = 100
+    const similar = vi.fn<NonNullable<PlayerApi['similar']>>(async () =>
+      Array.from({ length: 25 }, () => track(n++)),
+    )
+    api.similar = similar
+    await player.playSimilar({ label: 'House', genre: 'House' })
+    await flush()
+    expect(engine.loads[0].src.trackId).toBe(100)
+    const keep = player.getState().queue.items[22].key // three left: the same genre again
+    await player.jumpTo(keep)
+    await flush()
+    expect(similar.mock.lastCall?.[0]).toMatchObject({ genre: 'House', track_ids: undefined })
+    // From the track that plays: it carries on, and only what follows changes.
+    const loads = engine.loads.length
+    await player.playSimilar({ label: 'like it', track_ids: [122] }, track(122))
+    await flush()
+    expect(engine.loads).toHaveLength(loads)
+    expect(Q.current(player.getState().queue)?.track.id).toBe(122)
+    expect(player.getState().queue.items[player.getState().queue.index + 1].track.id).toBeGreaterThan(149)
+    // Playing something else ends it.
+    await player.playTracks([track(1)])
+    await flush()
+    expect(player.getState().dj).toBeNull()
+    expect(ids(player.getState().queue)).toEqual([1])
+  })
+
   it('plays, preloads the next track and follows gapless advances', async () => {
     const { engine, player, flush } = setup()
     await player.playTracks([track(1), track(2), track(3)])
@@ -533,8 +602,16 @@ class FakeContext implements ContextLike {
   destination = { connect: () => undefined, disconnect: () => {} }
   nodes: FakeNode[] = []
   gains: GainNodeLike[] = []
+  /** The crossfades asked for: [start, duration, rising]. */
+  fades: [number, number, boolean][] = []
   createGain() {
-    const g = { gain: { value: 1 }, connect: () => undefined, disconnect: () => {} }
+    const gain = {
+      value: 1,
+      setValueCurveAtTime: (v: Float32Array, at: number, d: number) =>
+        void this.fades.push([at, d, v[0] < v[1]]),
+      cancelScheduledValues: () => void (this.fades = []),
+    }
+    const g = { gain, connect: () => undefined, disconnect: () => {} }
     this.gains.push(g)
     return g
   }
@@ -616,6 +693,70 @@ describe('WebAudioEngine', () => {
     await new Promise((r) => setTimeout(r, 0))
     const c = ctx.nodes.at(-1) as FakeNode
     expect(c.started?.when).toBeCloseTo(71.45 + 2.5, 9)
+  })
+
+  it('crossfades: the next track starts early and is the current one from then on', async () => {
+    const ctx = new FakeContext()
+    let tick = () => {}
+    const engine = new WebAudioEngine({
+      createContext: () => ctx,
+      fetchBytes: async () => {
+        const buf = new ArrayBuffer(8)
+        new DataView(buf).setFloat64(0, 60)
+        return buf
+      },
+      createAudio: () => {
+        throw new Error('not used')
+      },
+      setInterval: (fn) => {
+        tick = fn
+        return 1
+      },
+      clearInterval: () => {},
+    })
+    const events: EngineEvent[] = []
+    engine.listen((e) => events.push(e))
+    const src = (key: string, fade?: number): EngineSource => ({
+      key,
+      trackId: key.charCodeAt(0),
+      url: key,
+      duration: 60,
+      gain: 1,
+      fade,
+    })
+    await engine.load(src('a'), { autoplay: true }) // plays from 10.05 to 70.05
+    engine.setNext(src('b', 6))
+    await new Promise((r) => setTimeout(r, 0))
+    const [a, b] = ctx.nodes
+    expect(b.started?.when).toBeCloseTo(64.05, 9)
+    expect(ctx.fades.map(([at, d, up]) => [+at.toFixed(2), +d.toFixed(2), up])).toEqual([
+      [64.05, 6, true],
+      [64.05, 6, false],
+    ])
+    ctx.currentTime = 64
+    tick()
+    expect(events.at(-1)?.type).toBe('time') // not yet
+    ctx.currentTime = 65.05
+    tick()
+    expect(events.find((e) => e.type === 'advanced')).toEqual({ type: 'advanced', key: 'b' })
+    expect(engine.position).toBeCloseTo(1, 9)
+    expect(a.stopped).toBe(false) // still fading out
+    // The end of the old one says nothing more.
+    const n = events.length
+    a.onended?.()
+    expect(events).toHaveLength(n)
+    expect(engine.position).toBeCloseTo(1, 9)
+
+    // Paused in the middle of a fade: both stop, and it goes on at full volume.
+    engine.setNext(src('c', 6))
+    await new Promise((r) => setTimeout(r, 0))
+    ctx.currentTime = 64.05 + 55
+    tick()
+    engine.pause()
+    expect(b.stopped).toBe(true)
+    expect(ctx.nodes[2].stopped).toBe(true)
+    expect(ctx.fades).toEqual([])
+    expect(engine.position).toBeCloseTo(1, 9)
   })
 
   it('stays quiet when paused while a track is still loading, until Play', async () => {

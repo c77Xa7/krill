@@ -15,6 +15,8 @@ export interface PlayableTrack {
 export interface QueueItem {
   key: string
   track: PlayableTrack
+  /** Auto-DJ added it, not the user. */
+  auto?: true
 }
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -77,8 +79,8 @@ export function setQueue(
 }
 
 /** Add to the end. */
-export function add(q: QueueState, tracks: PlayableTrack[]): QueueState {
-  const items = wrap(tracks)
+export function add(q: QueueState, tracks: PlayableTrack[], auto = false): QueueState {
+  const items = auto ? wrap(tracks).map((i) => ({ ...i, auto: true as const })) : wrap(tracks)
   return {
     ...q,
     items: [...q.items, ...items],
@@ -119,6 +121,13 @@ export function remove(q: QueueState, keys: string[]): QueueState {
     unshuffled: q.unshuffled?.filter((k) => !gone.has(k)) ?? null,
   }
 }
+
+/** Without what Auto-DJ added after the current item: the user's own tracks go before it. */
+export const withoutAuto = (q: QueueState): QueueState =>
+  remove(
+    q,
+    q.items.filter((item, i) => item.auto && i > q.index).map((i) => i.key),
+  )
 
 /** Move one item to index `to` (in the final list). The current item stays current. */
 export function move(q: QueueState, key: string, to: number): QueueState {

@@ -295,7 +295,7 @@ async def _deezer_artist(http: httpx.AsyncClient, name: str) -> tuple[bytes, str
     return None
 
 
-async def _artist_mbid(db: AsyncSession, artist_id: int) -> str | None:
+async def artist_mbid(db: AsyncSession, artist_id: int) -> str | None:
     return await db.scalar(
         select(Track.mb_album_artist_id)
         .join(Album, Album.id == Track.album_id)
@@ -309,7 +309,7 @@ async def find_artist(
 ) -> tuple[bytes, str, str] | None:
     if found := await _local_artist(db, artist.id):
         return (*found, "file")
-    if (mbid := await _artist_mbid(db, artist.id)) and (
+    if (mbid := await artist_mbid(db, artist.id)) and (
         found := await _fanart(http, mbid, "artistthumb")
     ):
         return (*found, "fanart")

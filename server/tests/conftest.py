@@ -97,7 +97,7 @@ async def clean_tables(migrated_db: None) -> None:
         await s.execute(
             text(
                 "TRUNCATE users, settings, jobs, auth_tokens, library_roots, artists, albums, "
-                "scan_runs RESTART IDENTITY CASCADE"
+                "scan_runs, online_lookups RESTART IDENTITY CASCADE"
             )
         )
         await s.commit()

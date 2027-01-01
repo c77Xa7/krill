@@ -22,6 +22,8 @@ export const getAlbum = (id: number) =>
   call(api().GET('/api/albums/{album_id}', { params: { path: { album_id: id } } }))
 export const getArtist = (id: number) =>
   call(api().GET('/api/artists/{artist_id}', { params: { path: { artist_id: id } } }))
+export const getArtistAbout = (id: number) =>
+  call(api().GET('/api/artists/{artist_id}/about', { params: { path: { artist_id: id } } }))
 export type AlbumQuery = Partial<Schemas['AlbumQuery']>
 export type AlbumSortField = Schemas['AlbumQuery']['sort']
 export type ArtistQuery = Partial<Schemas['ArtistQuery']>
@@ -53,6 +55,7 @@ export const queryArtists = (q: ArtistQuery, cursor?: string, signal?: AbortSign
       },
     }),
   )
+export const getLoudness = () => call(api().GET('/api/library/loudness'))
 export const getAlbumTags = (id: number) =>
   call(api().GET('/api/albums/{album_id}/tags', { params: { path: { album_id: id } } }))
 export const browseFolder = (folderId?: string) =>
@@ -195,10 +198,12 @@ export type SearchResults = Schemas['SearchResults']
 export const queryTracks = (
   query: TrackQuery,
   page: { cursor?: string; offset?: number; limit: number; with_total: boolean },
+  /** Patterns of virtual tags to answer with. */
+  virtual: string[] = [],
 ) =>
   call(
     api().POST('/api/tracks/query', {
-      body: { ...fullQuery(query), offset: 0, ...page, cursor: page.cursor ?? null },
+      body: { ...fullQuery(query), offset: 0, ...page, cursor: page.cursor ?? null, virtual },
     }),
   )
 export type ColumnValues = Schemas['ColumnValues']

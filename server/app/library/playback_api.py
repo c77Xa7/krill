@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.auth.deps import CurrentAuth, DbSession
 from app.library import lyrics as lyrics_svc
-from app.library import plays
+from app.library import plays, similar
 from app.library.models import PersonalMetadata, Track
 from app.library.query_api import track_row
 from app.library.schemas import TrackRow
@@ -75,6 +75,35 @@ class PlayStats(BaseModel):
     top_artists: list[TopArtist]
 
 
+class SimilarIn(BaseModel):
+    """What to go on: seed tracks, an album or an artist, or a genre or decade to stay within."""
+
+    track_ids: list[int] = Field(default_factory=list, max_length=50)
+    album_id: int | None = None
+    artist_id: int | None = None
+    genre: str | None = Field(default=None, min_length=1, max_length=200)
+    decade: int | None = Field(default=None, ge=0, le=3000, description="Its first year: 1990")
+    exclude: list[int] = Field(
+        default_factory=list, max_length=1000, description="Tracks already queued, in play order"
+    )
+    limit: int = Field(default=25, ge=1, le=100)
+
+
+class GenreChoice(BaseModel):
+    genre: str
+    tracks: int
+
+
+class DecadeChoice(BaseModel):
+    decade: int
+    tracks: int
+
+
+class DjChoices(BaseModel):
+    genres: list[GenreChoice] = Field(description="Most tracks first")
+    decades: list[DecadeChoice] = Field(description="Newest first")
+
+
 class LyricLine(BaseModel):
     time_ms: int
     text: str
@@ -83,7 +112,7 @@ class LyricLine(BaseModel):
 class LyricsOut(BaseModel):
     synced: list[LyricLine] | None
     plain: str | None
-    source: Literal["sidecar", "embedded"]
+    source: Literal["sidecar", "embedded", "online"]
 
 
 @router.post("/api/plays", status_code=status.HTTP_201_CREATED)
@@ -169,6 +198,34 @@ async def recent_plays(
     pms = await _personal(db, auth[0].id, {t.id for _, t in rows})
     return PlayPage(
         items=[PlayRow(id=e.id, at=e.at, track=track_row(t, pms.get(t.id))) for e, t in rows]
+    )
+
+
+@router.post("/api/tracks/similar")
+async def similar_tracks(body: SimilarIn, auth: CurrentAuth, db: DbSession) -> list[TrackRow]:
+    """Auto-DJ: what to play next, picked from tags, the profile's ratings and its plays."""
+    found = await similar.similar(
+        db,
+        auth[0].id,
+        track_ids=body.track_ids,
+        album_id=body.album_id,
+        artist_id=body.artist_id,
+        genre=body.genre,
+        decade=body.decade,
+        exclude=body.exclude,
+        limit=body.limit,
+    )
+    pms = await _personal(db, auth[0].id, {t.id for t in found})
+    return [track_row(t, pms.get(t.id)) for t in found]
+
+
+@router.get("/api/auto-dj")
+async def auto_dj_choices(_: CurrentAuth, db: DbSession) -> DjChoices:
+    """The genres and decades Auto-DJ can play."""
+    genres, decades = await similar.choices(db)
+    return DjChoices(
+        genres=[GenreChoice(genre=g, tracks=n) for g, n in genres],
+        decades=[DecadeChoice(decade=d, tracks=n) for d, n in decades],
     )
 
 

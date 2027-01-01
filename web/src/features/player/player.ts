@@ -31,7 +31,20 @@ export interface StreamInfo {
   art_url?: string
 }
 
+/** What Auto-DJ goes on (decision 234): like these, or within a genre or decade; anything when it
+ * has only a label. */
+export interface DjFrom {
+  label: string
+  track_ids?: number[]
+  album_id?: number
+  artist_id?: number
+  genre?: string
+  decade?: number
+}
+
 export interface PlayerApi {
+  /** Auto-DJ's next tracks. */
+  similar?(from: Omit<DjFrom, 'label'>, exclude: number[]): Promise<Q.PlayableTrack[]>
   streamInfo(trackId: number): Promise<StreamInfo>
   reportPlay(trackId: number, kind: 'play' | 'skip', seconds: number): Promise<void>
 }
@@ -49,6 +62,9 @@ export interface SavedPlayer {
   replayGain: ReplayGainSettings
   equalizer?: EqSettings
   stopAfter?: boolean
+  autoDj?: boolean
+  dj?: DjFrom | null
+  crossfade?: number
 }
 
 export interface PlayerState {
@@ -63,6 +79,12 @@ export interface PlayerState {
   equalizer: EqSettings
   /** The sleep timer set to the end of this track (sleep.ts). */
   stopAfter: boolean
+  /** This device's setting: when the queue runs out, Auto-DJ goes on with similar tracks. */
+  autoDj: boolean
+  /** What Auto-DJ was started from; it then goes on without end, whatever the setting. */
+  dj: DjFrom | null
+  /** Seconds one track runs into the next; 0 is off. Never within an album. */
+  crossfade: number
   error: string | null
 }
 
@@ -86,6 +108,10 @@ export interface Player {
   setRepeat(r: Q.Repeat): void
   /** Stop when this track ends, with the next one ready. */
   setStopAfter(on: boolean): void
+  /** Plays tracks like these without end, after `first` when given. */
+  playSimilar(from: DjFrom, first?: Q.PlayableTrack): Promise<void>
+  setAutoDj(on: boolean): void
+  setCrossfade(seconds: number): void
   setVolume(v: number): void
   setMuted(m: boolean): void
   setReplayGain(s: ReplayGainSettings): void
@@ -100,6 +126,10 @@ const REFRESH_MS = 10 * 60 * 1000 // fetch a new link when the old one has less 
 const EARLY_MS = 2000
 const LINK_TRIES = 3
 
+const DJ_LEFT = 5 // Auto-DJ adds more when fewer than this are left to play
+const DJ_KEPT = 100 // played tracks kept in an endless queue
+const DJ_EXCLUDED = 500
+
 /** A link whose request got no answer is asked for again: without it the music stops before that
  * track. The server's own no is final. */
 async function askAgain<T>(ask: () => Promise<T>): Promise<T> {
@@ -113,6 +143,14 @@ async function askAgain<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
+const djQuery = ({ track_ids, album_id, artist_id, genre, decade }: Partial<DjFrom>) => ({
+  track_ids,
+  album_id,
+  artist_id,
+  genre,
+  decade,
+})
+
 export class QueuePlayer implements Player {
   private state: PlayerState
   private listeners = new Set<() => void>()
@@ -123,6 +161,7 @@ export class QueuePlayer implements Player {
   private prepared = 0
   private starts = 0
   private savedStop: boolean
+  private toppingUp = false
 
   private engine: Engine
   private api: PlayerApi
@@ -146,6 +185,9 @@ export class QueuePlayer implements Player {
       muted: saved?.muted ?? false,
       replayGain: saved?.replayGain ?? defaultReplayGain,
       equalizer: cleanSettings(saved?.equalizer),
+      autoDj: saved?.autoDj ?? false,
+      dj: saved?.dj ?? null,
+      crossfade: saved?.crossfade ?? 0,
       stopAfter: false, // one set yesterday is over, unless the music still plays (attached)
       error: null,
     }
@@ -201,6 +243,9 @@ export class QueuePlayer implements Player {
       replayGain: s.replayGain,
       equalizer: s.equalizer,
       stopAfter: s.stopAfter,
+      autoDj: s.autoDj,
+      dj: s.dj,
+      crossfade: s.crossfade,
     })
   }
 
@@ -221,8 +266,13 @@ export class QueuePlayer implements Player {
     return p
   }
 
-  private async source(item: Q.QueueItem): Promise<{ src: EngineSource; info: StreamInfo }> {
+  private async source(
+    item: Q.QueueItem,
+    before: Q.QueueItem | null = null,
+  ): Promise<{ src: EngineSource; info: StreamInfo }> {
     const info = await this.info(item.track.id)
+    const sameAlbum = item.track.album_id !== null && item.track.album_id === before?.track.album_id
+    const fade = before && !sameAlbum ? this.state.crossfade : 0
     return {
       info,
       src: {
@@ -231,6 +281,7 @@ export class QueuePlayer implements Player {
         url: info.url,
         duration: info.duration ?? item.track.duration,
         gain: replayGainFactor(info.replaygain, this.state.replayGain),
+        ...(fade && { fade }),
         contentType: info.content_type,
         castUrl: info.cast_url,
         meta: {
@@ -321,7 +372,36 @@ export class QueuePlayer implements Player {
     }
   }
 
+  /** Auto-DJ: more tracks before the queue runs out. Early on a phone, which puts this page to
+   * sleep with the screen off. */
+  private async topUp() {
+    const { queue: q, autoDj, dj, stopAfter } = this.state
+    if (!this.api.similar || this.toppingUp || (!autoDj && !dj) || stopAfter) return
+    if (q.index < 0 || q.repeat !== 'off') return
+    if (q.items.length - 1 - q.index >= Math.max(DJ_LEFT, this.engine.ahead ?? 1)) return
+    const ids = q.items.map((i) => i.track.id)
+    const last = q.items[q.items.length - 1].key
+    // Started from tracks, or from nothing: also go on from the end of the queue.
+    const from = dj && !dj.track_ids ? dj : { track_ids: [...(dj?.track_ids ?? []), ...ids.slice(-5)] }
+    this.toppingUp = true
+    let found: Q.PlayableTrack[] = []
+    try {
+      found = await this.api.similar(djQuery(from), ids.slice(-DJ_EXCLUDED))
+    } catch {
+      // out of reach: the next track asks again
+    } finally {
+      this.toppingUp = false
+    }
+    const now = this.state
+    if (!found.length || (!now.autoDj && !now.dj)) return
+    if (now.queue.items[now.queue.items.length - 1]?.key !== last) return void this.topUp() // changed meanwhile
+    const old = now.queue.items.slice(0, Math.max(0, now.queue.index - DJ_KEPT)).map((i) => i.key)
+    this.set({ queue: Q.add(Q.remove(now.queue, old), found, true) })
+    this.prepareNext()
+  }
+
   private prepareNext() {
+    void this.topUp()
     // With nothing after it the engine stops by itself, also on a phone that put this page to sleep.
     const items = this.state.stopAfter ? [] : Q.upcoming(this.state.queue, this.engine.ahead ?? 1)
     const turn = ++this.prepared
@@ -340,7 +420,7 @@ export class QueuePlayer implements Player {
     const early = setTimeout(() => give(false), EARLY_MS)
     void Promise.all(
       items.map((item, n) =>
-        this.source(item).then(
+        this.source(item, items[n - 1] ?? Q.current(this.state.queue)).then(
           ({ src }) => void (srcs[n] = src),
           () => undefined,
         ),
@@ -386,12 +466,37 @@ export class QueuePlayer implements Player {
 
   async playTracks(tracks: Q.PlayableTrack[], start = 0) {
     this.leaving()
+    this.set({ dj: null }, false)
     await this.start(Q.setQueue(this.state.queue, tracks, start, this.random), true)
+  }
+
+  async playSimilar(from: DjFrom, first?: Q.PlayableTrack) {
+    if (!this.api.similar) return
+    const found = await this.api.similar(djQuery(from), first ? [first.id] : [])
+    if (!first && !found.length) throw new Error('There is nothing to play here.')
+    const cur = Q.current(this.state.queue)
+    const q = Q.setRepeat(this.state.queue, 'off')
+    if (first && cur?.track.id === first.id && this.loadedKey === cur.key) {
+      // It plays already: only what comes after it changes.
+      const after = q.items.slice(q.index + 1).map((i) => i.key)
+      this.set({ dj: from, queue: Q.add(Q.remove(q, after), found, true) })
+      this.prepareNext()
+      return
+    }
+    this.leaving()
+    this.set({ dj: from }, false)
+    await this.start(Q.add(Q.add(Q.clear(q), first ? [first] : []), found, true), true)
+  }
+
+  setAutoDj(on: boolean) {
+    if (on) this.set({ autoDj: true })
+    else this.set({ autoDj: false, dj: null, queue: Q.withoutAuto(this.state.queue) })
+    this.prepareNext()
   }
 
   add(tracks: Q.PlayableTrack[]) {
     const wasEmpty = this.state.queue.index < 0
-    this.set({ queue: Q.add(this.state.queue, tracks) })
+    this.set({ queue: Q.add(Q.withoutAuto(this.state.queue), tracks) })
     if (wasEmpty) this.set({ position: 0, duration: Q.current(this.state.queue)?.track.duration ?? null })
     this.prepareNext()
   }
@@ -428,6 +533,7 @@ export class QueuePlayer implements Player {
       duration: null,
       source: null,
       stopAfter: false,
+      dj: null,
     })
   }
 
@@ -496,6 +602,11 @@ export class QueuePlayer implements Player {
 
   setStopAfter(on: boolean) {
     this.set({ stopAfter: on })
+    this.prepareNext()
+  }
+
+  setCrossfade(seconds: number) {
+    this.set({ crossfade: seconds })
     this.prepareNext()
   }
 

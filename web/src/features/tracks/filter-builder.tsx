@@ -5,6 +5,7 @@ import { Select } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import type { FilterGroup, FilterRule } from '@/features/library/api'
 import { starsText } from '@/features/library/format'
+import { VIRTUAL, useVirtualTags, virtualId, virtualLabel } from '@/features/tracks/virtual-tags'
 import { cn } from '@/lib/utils'
 
 type Kind = 'text' | 'number' | 'date' | 'bool'
@@ -234,6 +235,10 @@ function RuleRow({
 }) {
   // A tag field not in FIELDS (Label, Composer and Comment are) is typed in by name.
   const isTag = rule.field.startsWith(TAG) && !fields.some((f) => f.id === rule.field)
+  // The user's virtual tags, and one this rule names that they have removed since.
+  const mine = useVirtualTags().map(virtualId)
+  const virtual = fields !== FIELDS ? [] : mine
+  if (rule.field.startsWith(VIRTUAL) && !mine.includes(rule.field)) virtual.push(rule.field)
   const kind = kindOf(rule.field, fields)
   const rating = isRating(rule.field)
   // A condition kept from before ratings were stars (between, above…) still shows.
@@ -264,6 +269,11 @@ function RuleRow({
         {fields.map((f) => (
           <option key={f.id} value={f.id}>
             {f.label}
+          </option>
+        ))}
+        {virtual.map((id) => (
+          <option key={id} value={id}>
+            {virtualLabel(id)}
           </option>
         ))}
         {fields === FIELDS && <option value={TAG}>Other tag…</option>}

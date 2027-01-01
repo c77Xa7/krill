@@ -173,6 +173,11 @@ class Track(Base):
     audio_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     # The mtime the hash was computed at, so a changed file is re-hashed.
     hash_mtime: Mapped[float | None] = mapped_column(Float)
+    # Measured for tracks without gain tags (library/loudness.py): LUFS, the sample peak (1.0 is
+    # full scale), and the audio hash both belong to.
+    loudness: Mapped[float | None] = mapped_column(Float)
+    loudness_peak: Mapped[float | None] = mapped_column(Float)
+    loudness_hash: Mapped[str | None] = mapped_column(String(64))
 
     album_id: Mapped[int | None] = mapped_column(ForeignKey("albums.id", ondelete="SET NULL"))
     search: Mapped[Any] = mapped_column(TSVECTOR, Computed(_SEARCH_SQL, persisted=True))
@@ -431,6 +436,8 @@ class Playlist(Base):
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("playlist_folders.id", ondelete="SET NULL"), index=True
     )
+    # Manual playlists: number the albums by their place in it (decision 243).
+    ranked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Where an imported playlist came from, e.g. "musicbee:<persistent id>", for re-imports.
     source: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -549,6 +556,18 @@ class Picture(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class OnlineLookup(Base):
+    """An answer of an online service, kept so it is not asked again (library/online.py). Shared by
+    every profile: it describes the world, not the library."""
+
+    __tablename__ = "online_lookups"
+
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)  # lyrics, biography, similar
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 of what was asked
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # NULL: nothing
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class NewRelease(Base):

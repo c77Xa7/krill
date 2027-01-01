@@ -228,6 +228,7 @@ export function CoverGrid<T extends { id: number }>({
   onHold,
   actions,
   badge,
+  rank,
   lead: leadBlock,
   Item,
 }: {
@@ -251,6 +252,8 @@ export function CoverGrid<T extends { id: number }>({
   actions?: (item: T) => Actions
   /** A mark in the picture's bottom right corner, after any pills there. */
   badge?: (item: T) => ReactNode
+  /** A number on the picture's top left corner, half off it. */
+  rank?: (item: T, index: number) => number
   /** A block (an artist's or label's picture and details) in the grid's first two cells, so the
    * items flow beside it and on below it. */
   lead?: ReactNode
@@ -326,6 +329,12 @@ export function CoverGrid<T extends { id: number }>({
                     <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] text-[var(--krill-accent-fg)]">
                       <Check className="size-4" aria-hidden="true" />
                       <span className="sr-only">Selected</span>
+                    </span>
+                  )}
+                  {rank && (
+                    <span className="absolute -top-3 -left-3 z-1 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] px-1 text-[13px] font-bold text-[var(--krill-accent-fg)] tabular-nums">
+                      <span className="sr-only">Rank </span>
+                      {rank(item, index)}
                     </span>
                   )}
                   {CORNERS.map((c) => {
@@ -440,6 +449,7 @@ export function AlbumGrid({
   onHold,
   lead,
   actions = albumActions,
+  rank,
   Item,
 }: {
   albums: Album[]
@@ -448,6 +458,7 @@ export function AlbumGrid({
   onHold?: (index: number) => void
   lead?: ReactNode
   actions?: (album: Album) => Actions
+  rank?: (album: Album, index: number) => number
   Item?: ComponentType<GridItemProps>
 }) {
   const downloaded = useAlbumDownloaded()
@@ -464,6 +475,7 @@ export function AlbumGrid({
       label="Albums"
       href={(a) => `/albums/${a.id}`}
       actions={actions}
+      rank={rank}
       Item={Item}
       badge={(a) => (
         <>

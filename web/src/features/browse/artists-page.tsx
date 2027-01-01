@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
+import { ArtistAbout } from '@/features/browse/artist-about'
 import { ARTIST_FIELDS, AlbumGrid, CoverGrid, artistDisplay, initials } from '@/features/browse/cover-grid'
 import { BrowseHeader, ItemHead, LoadMore, Notice } from '@/features/browse/parts'
 import { FilterButton, GridFieldsButton, SortButton } from '@/features/browse/view-controls'
@@ -11,7 +12,7 @@ import { getArtist, queryArtists, type ArtistSortField, type FilterGroup } from 
 import { useIssuesOnly } from '@/features/library/flags'
 import { plural } from '@/features/library/format'
 import { cleanGroup, withText } from '@/features/tracks/filter-builder'
-import { useDebounced } from '@/features/shell/page-toolbar'
+import { useDebounced } from '@/lib/debounced'
 import { NamedPicture } from '@/features/pictures/picture'
 import { PhoneSelectionBar, SelectionBar } from '@/features/plans/selection-bar'
 import { PictureMenu, albumsActions, pictureActions, picturesActions } from '@/features/shell/item-actions'
@@ -118,7 +119,7 @@ export function ArtistsPage() {
             store={artistDisplay}
             label="Artists"
             href={(a) => `/artists/${a.id}`}
-            actions={(a) => pictureActions(qc, 'artist', a.name, a.has_picture)}
+            actions={(a) => pictureActions(qc, 'artist', a.name, a.has_picture, a.id)}
             round
             picture={(a, size, className) =>
               a.has_picture ? (
@@ -182,7 +183,7 @@ export function ArtistPage() {
       name={a.name}
       detail={`${plural(a.album_count, 'album')} · ${plural(a.track_count, 'track')}`}
     >
-      <PictureMenu kind="artist" name={a.name} has={a.has_picture} />
+      <PictureMenu kind="artist" name={a.name} has={a.has_picture} artistId={a.id} />
     </ItemHead>
   )
   return (
@@ -225,6 +226,7 @@ export function ArtistPage() {
             />
           </section>
         )}
+        <ArtistAbout key={a.id} id={a.id} />
       </div>
     </>
   )

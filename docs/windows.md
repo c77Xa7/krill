@@ -148,6 +148,9 @@ results. Run them on Windows 11 and on Windows 10 22H2 (x64).
 - [ ] Transcoding: with the policy "Always", the player shows the Transcoded label.
 - [ ] With a Chromecast on the network: the cast button lists it by name. Pick it while a track plays: the
       music goes on there from the same place; pause, seek, volume, skip and the next track work from Krill.
+- [ ] **Exclusive output** with a DAC, its own volume down first: a 44.1 kHz and a 96 kHz track play, the line in
+      Settings and the DAC show the right rate, an album plays without gaps, pause lets another program play,
+      media keys and the Windows overlay work, and unplugging the DAC pauses the music.
 - [ ] Play a radio station while casting. Press the cast button again: casting stops on the device and
       Krill is paused where it was.
 
@@ -210,7 +213,25 @@ Playback → Chromecast must be on. The device fetches the music itself, so it m
 server's address or the Shared Links public address (docs/install.md, "Casting to a Chromecast"). The code is
 `apps/windows/src-tauri/src/cast/` (`discovery`, `search`, `link`, `protocol`) and `web/src/features/player/cast-desktop.ts`.
 
+## Exclusive output
+
+**Settings → Playback → Exclusive output (WASAPI)** sends music straight to the sound device, past Windows'
+mixer, at each track's own sample rate (decision 242). Choose the device under it, or leave it on Windows' default
+output. The line below the choice says what the device gets, for example "Playing on My DAC: 96 kHz, 24-bit".
+
+- Other programs are silent on that device while music plays. Pause, and they can use it again.
+- At full volume with ReplayGain off, every sample arrives as it is in the file. The equalizer and crossfade
+  don't apply.
+- What the device doesn't take, and Opus files, play the ordinary way; Krill says so once. If that happens
+  with every track, look at the device's properties in Windows, under **Advanced**: "Allow applications to take
+  exclusive control of this device" must be on.
+- The code is `apps/windows/src-tauri/src/audio/` (`source` downloads, `decode`, `engine` plays, `wasapi`, `keys`
+  for the media controls) and `web/src/features/player/exclusive.ts`.
+
 ## Known limits
+
+- Exclusive output was checked against a pretend device written for the test, and in the app up to opening the
+  device; not with a real one (test steps above).
 
 - Casting was checked against a pretend Chromecast written for the test, not a real one (test steps above).
   After Krill is closed, the track that is playing on the device plays to its end and Krill does not rejoin it.

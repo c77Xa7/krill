@@ -3,7 +3,6 @@ import {
   Brackets,
   ClipboardPaste,
   Combine,
-  Copy,
   CornerUpRight,
   Disc3,
   Download,
@@ -16,6 +15,7 @@ import {
   Hash,
   Image,
   ImagePlus,
+  InfinityIcon,
   Info,
   ListOrdered,
   ListPlus,
@@ -55,6 +55,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import { playSimilar } from '@/features/player/auto-dj'
+import { AutoDjDialog } from '@/features/player/auto-dj-dialog'
 import { downloadActions } from '@/features/downloads/actions'
 import { getTrack, queryArtists, waitForJob } from '@/features/library/api'
 import { plural } from '@/features/library/format'
@@ -85,6 +87,7 @@ import { TrackInfoDialog } from '@/features/tags/track-info-dialog'
 export type ActionGroup =
   | 'item'
   | 'playlist'
+  | 'similar'
   | 'info'
   | 'goto'
   | 'rate'
@@ -103,6 +106,7 @@ const SECTIONS: { id: ActionGroup; label: string; Icon: LucideIcon }[][] = [
   [{ id: 'item', label: '', Icon: Ellipsis }],
   [
     { id: 'playlist', label: 'Add to playlist', Icon: ListPlus },
+    { id: 'similar', label: 'Play similar', Icon: InfinityIcon },
     { id: 'rate', label: 'Rate', Icon: Star },
   ],
   [
@@ -118,7 +122,7 @@ const SECTIONS: { id: ActionGroup; label: string; Icon: LucideIcon }[][] = [
   ],
   [
     { id: 'share', label: 'Share', Icon: Share2 }, // album share links (docs/share-links.md)
-    { id: 'copy', label: 'Copy', Icon: Copy },
+    { id: 'copy', label: 'Share', Icon: Share2 }, // a playlist's lists and chart
     { id: 'download', label: 'Download', Icon: Download },
   ],
   [{ id: 'delete', label: 'Delete', Icon: Trash2 }],
@@ -208,6 +212,7 @@ type ItemDialog =
   | { kind: 'tag-editor'; trackId: number }
   | { kind: 'track-info'; trackId: number }
   | { kind: 'rate'; target: RateTarget }
+  | { kind: 'auto-dj' }
   | { kind: 'paste-image'; what: string; save: (qc: QueryClient, image: Blob) => Promise<void> }
   | null
 
@@ -250,6 +255,7 @@ export function ItemDialogs() {
   if (d?.kind === 'tag-editor') return <TagEditorDialog trackId={d.trackId} onClose={itemDialog.close} />
   if (d?.kind === 'track-info') return <TrackInfoDialog trackId={d.trackId} onClose={itemDialog.close} />
   if (d?.kind === 'rate') return <RateDialog target={d.target} onClose={itemDialog.close} />
+  if (d?.kind === 'auto-dj') return <AutoDjDialog onClose={itemDialog.close} />
   if (d?.kind === 'paste-image')
     return <PasteImageDialog what={d.what} save={(image) => d.save(qc, image)} onClose={itemDialog.close} />
   if (d?.kind === 'image-search')
@@ -356,6 +362,12 @@ const rateAction = (target: RateTarget): Action => ({
   onSelect: () => itemDialog.open({ kind: 'rate', target }),
 })
 
+const similarAction = (...from: Parameters<typeof playSimilar>): Action => ({
+  label: 'Play similar',
+  Icon: InfinityIcon,
+  onSelect: () => playSimilar(...from),
+})
+
 const playlistAction = (target: Target, label: string): Action => ({
   label: 'Add to playlist…',
   Icon: ListPlus,
@@ -406,6 +418,7 @@ export function albumActions(a: {
   const [batch, ...cleanUps] = base.tags ?? []
   return allowed({
     ...base,
+    similar: [similarAction({ label: `tracks like “${a.title}”`, album_id: a.id })],
     rate: [rateAction({ kind: 'album', id: a.id, title: a.title })],
     download: downloadActions(
       a.title,
@@ -553,6 +566,9 @@ export function trackActions(
           ]
         : []),
     ],
+    similar: one
+      ? [similarAction({ label: `tracks like “${title || row?.file_name || 'this one'}”`, track_ids: ids })]
+      : [],
     rate: one ? [rateAction({ kind: 'track', id: ids[0], title: title || row?.file_name || 'Track' })] : [],
     download: ids.length
       ? downloadActions(one ? title || 'Track' : plural(ids.length, 'track'), { track_ids: ids })
@@ -622,7 +638,14 @@ export function picturesActions(
   })
 }
 
-export function pictureActions(qc: QueryClient, kind: PictureKind, name: string, has: boolean): Actions {
+export function pictureActions(
+  qc: QueryClient,
+  kind: PictureKind,
+  name: string,
+  has: boolean,
+  /** The artist's ID, to play similar tracks. */
+  artistId?: number,
+): Actions {
   const what = kind === 'label' ? `the label “${name}”` : `the artist “${name}”`
   const base = planActions(
     pictureTarget(kind, name),
@@ -632,6 +655,7 @@ export function pictureActions(qc: QueryClient, kind: PictureKind, name: string,
   return allowed({
     ...base,
     playlist: picturePlaylist(kind, what, name),
+    similar: artistId ? [similarAction({ label: `${name} and the like`, artist_id: artistId })] : [],
     download: downloadActions(name, pictureTarget(kind, name)),
     image: [
       { label: 'Find picture', Icon: Sparkles, onSelect: () => void findPicturesNow(qc, kind, [name]) },
@@ -722,7 +746,19 @@ function Lazy({ as, actions }: { as: 'context' | 'dropdown'; actions: () => Acti
 }
 
 /** The (…) menu of an artist or label page. */
-export function PictureMenu({ kind, name, has }: { kind: PictureKind; name: string; has: boolean }) {
+export function PictureMenu({
+  kind,
+  name,
+  has,
+  artistId,
+}: {
+  kind: PictureKind
+  name: string
+  has: boolean
+  artistId?: number
+}) {
   const qc = useQueryClient()
-  return <MoreMenu label={`More ${kind} actions`} actions={() => pictureActions(qc, kind, name, has)} />
+  return (
+    <MoreMenu label={`More ${kind} actions`} actions={() => pictureActions(qc, kind, name, has, artistId)} />
+  )
 }

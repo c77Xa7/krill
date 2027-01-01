@@ -1,9 +1,12 @@
 //! Krill for Windows (M12): the web app in WebView2, plus what a browser tab cannot do: the
 //! device token in Credential Manager, a Cloudflare Access login through the browser, casting, one instance, start with Windows and minimise to tray.
 //! Media keys and the Windows media overlay come from WebView2's Media Session support
-//! (`additionalBrowserArgs` in tauri.conf.json); playback is the web player's.
+//! (`additionalBrowserArgs` in tauri.conf.json); playback is the web player's, or with exclusive output that
+//! of `audio` (Windows only).
 
 mod access;
+#[cfg(windows)]
+mod audio;
 mod cast;
 mod outside;
 mod session;
@@ -126,6 +129,16 @@ pub fn run() {
             access::access_needed,
             access::access_login,
             access::access_cancel,
+            #[cfg(windows)]
+            audio::audio_devices,
+            #[cfg(windows)]
+            audio::audio_load,
+            #[cfg(windows)]
+            audio::audio_next,
+            #[cfg(windows)]
+            audio::audio_control,
+            #[cfg(windows)]
+            audio::audio_song,
             cast::cast_start,
             cast::cast_search,
             cast::cast_connect,
@@ -135,6 +148,8 @@ pub fn run() {
             outside::fetch_outside
         ])
         .setup(|app| {
+            #[cfg(windows)]
+            app.manage(audio::Audio::default());
             tray(app.handle())?;
             access::start(app.handle())?;
             let args: Vec<String> = std::env::args().collect();

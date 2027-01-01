@@ -20,6 +20,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     and_,
+    cast,
     exists,
     false,
     func,
@@ -33,6 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.library import virtual
 from app.library.models import PersonalMetadata, Track
 
 Kind = Literal["text", "number", "date", "bool"]
@@ -113,10 +115,31 @@ FIELDS: dict[str, tuple[Kind, Any]] = {
     "skip_count": ("number", func.coalesce(PM.skip_count, 0)),
     "last_played": ("date", PM.last_played),
 }
+# What a virtual tag's pattern can name besides any raw tag (library/virtual.py).
+VIRTUAL_TOKENS: dict[str, Any] = {
+    "title": Track.title,
+    "artist": Track.artist,
+    "album": Track.album,
+    "albumartist": Track.album_artist,
+    "genre": Track.genre,
+    "date": Track.date,
+    "year": Track.year,
+    "decade": func.nullif(Track.year // 10 * 10, 0),
+    "track": Track.track_no,
+    "tracktotal": Track.track_total,
+    "disc": Track.disc_no,
+    "disctotal": Track.disc_total,
+    "format": Track.format,
+    "codec": Track.codec,
+    "bitrate": (Track.bitrate + 500) // 1000,
+    "rating": func.rtrim(func.to_char(PM.rating / 20.0, "FM0.9"), "."),  # stars: 4, 4.5
+    "plays": func.coalesce(PM.play_count, 0),
+}
 TAG_PREFIX = "tag:"
 RANDOM = "random"  # only to sort by
 TAG_NAME = re.compile(r"^[a-z0-9][a-z0-9_ .:/-]{0,63}$")
 MAX_RULES = 100
+MAX_FIELD = 300  # a virtual tag is named by its pattern
 MAX_DEPTH = 5
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -124,7 +147,7 @@ Scalar = str | int | float | bool
 
 
 class Rule(BaseModel):
-    field: str = Field(max_length=80)
+    field: str = Field(max_length=MAX_FIELD)
     op: Op
     value: Scalar | None = None
     # For "in" and "not_in" (up to 1000 values) and "between" (exactly two).
@@ -140,7 +163,7 @@ Group.model_rebuild()
 
 
 class SortKey(BaseModel):
-    field: str = Field(max_length=80)
+    field: str = Field(max_length=MAX_FIELD)
     desc: bool = False
 
 
@@ -165,6 +188,15 @@ def bad(message: str) -> HTTPException:
 Resolve = Callable[[str], tuple[Kind, Any, str | None]]
 
 
+def _token(name: str) -> ColumnElement[Any]:
+    """A virtual tag's {name} as text."""
+    if name in VIRTUAL_TOKENS:
+        return cast(VIRTUAL_TOKENS[name], Text)
+    if not TAG_NAME.match(name):
+        raise ValueError(f"{{{name}}} is not a tag name.")
+    return Track.tags[name].op("->>")(0)
+
+
 def _resolve(field: str) -> tuple[Kind, Any, str | None]:
     """(kind, column, tag name). Tag fields are text over a JSONB array of strings."""
     if field.startswith(TAG_PREFIX):
@@ -172,6 +204,11 @@ def _resolve(field: str) -> tuple[Kind, Any, str | None]:
         if not TAG_NAME.match(name):
             raise bad(f"Invalid tag field: {field}")
         return "text", Track.tags[name], name
+    if field.startswith(virtual.PREFIX):
+        try:
+            return "text", virtual.expression(field[len(virtual.PREFIX) :], _token), None
+        except ValueError as e:
+            raise bad(str(e)) from e
     if field not in FIELDS:
         raise bad(f"Unknown field: {field}")
     kind, col = FIELDS[field]
@@ -443,6 +480,21 @@ async def run(
     rows = rows[:limit]
     nxt = _encode(list(rows[-1][2:]), rows[-1][0].id) if more and rows else None
     return [(r[0], r[1]) for r in rows], nxt, total
+
+
+async def virtual_values(
+    db: AsyncSession, user_id: int, ids: list[int], patterns: list[str]
+) -> dict[int, list[str]]:
+    """What virtual tags show for these tracks."""
+    if not ids or not patterns:
+        return {}
+    exprs = [_resolve(virtual.PREFIX + p)[1] for p in patterns]
+    rows = await db.execute(
+        select(Track.id, *exprs)
+        .outerjoin(PM, and_(PM.track_id == Track.id, PM.user_id == user_id))
+        .where(Track.id.in_(ids))
+    )
+    return {r[0]: list(r[1:]) for r in rows}
 
 
 async def column_values(

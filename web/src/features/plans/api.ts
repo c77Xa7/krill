@@ -155,12 +155,7 @@ export type TagSearchResult = {
 export const getHealthReport = () => call(api().GET('/api/library/health-report'))
 
 /** A file's bytes as base64, for the JSON art upload. */
-export async function fileToBase64(file: Blob): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
-}
+export { toBase64 as fileToBase64 } from '@/lib/save'
 
 export const listConvertFormats = () => call(api().GET('/api/convert/formats'))
 export const createConvertPlan = (t: Target, options: ConvertOptions) =>

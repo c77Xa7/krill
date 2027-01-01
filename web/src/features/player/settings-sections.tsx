@@ -6,12 +6,16 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { call } from '@/features/auth/api'
 import { player, usePlayer } from '@/features/player'
+import { BitPerfectSetting } from '@/features/player/bit-perfect'
+import { ExclusiveSetting } from '@/features/player/exclusive-setting'
 import { castEnabled } from '@/features/player/cast'
 import type { ReplayGainMode } from '@/features/player/rules'
 import { Section } from '@/features/settings/section'
 import { getClient } from '@/lib/connection'
+import { desktopSystem, isDesktop, isNative } from '@/lib/platform'
 
 const MODES: [ReplayGainMode, string][] = [
   ['off', 'Off'],
@@ -19,14 +23,16 @@ const MODES: [ReplayGainMode, string][] = [
   ['album', 'Album'],
 ]
 
+const FADES = [2, 4, 6, 8, 10, 12]
+
 /** ReplayGain and casting are per-device settings kept with the player. */
 export function PlaybackSection() {
-  const { replayGain: rg } = usePlayer()
+  const { replayGain: rg, autoDj, crossfade } = usePlayer()
   const cast = castEnabled.use()
   return (
     <Section
       title="Playback"
-      description="ReplayGain evens out loudness between tracks using the gain tags in your files. Album mode keeps the loudness differences within an album. These settings apply to this device."
+      description="ReplayGain evens out loudness between tracks using the gain tags in your files, or for files without them the loudness Krill measured (Settings, Scanning). Album mode keeps the loudness differences within an album. These settings apply to this device."
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-medium">ReplayGain</legend>
@@ -74,6 +80,43 @@ export function PlaybackSection() {
           <span className="block text-muted-foreground">Lower the gain when a track’s peak would clip.</span>
         </span>
       </label>
+      <div className="flex max-w-sm flex-col gap-1.5">
+        <Label htmlFor="crossfade">Crossfade</Label>
+        <Select
+          id="crossfade"
+          aria-describedby="crossfade-help"
+          value={crossfade}
+          onChange={(e) => player.setCrossfade(Number(e.target.value))}
+        >
+          <option value={0}>Off</option>
+          {FADES.map((s) => (
+            <option key={s} value={s}>
+              {s} seconds
+            </option>
+          ))}
+        </Select>
+        <p id="crossfade-help" className="text-[13px] text-muted-foreground">
+          One track runs into the next. Tracks of the same album always follow without a gap instead. Not on a
+          Chromecast{isNative() ? '' : ', nor with tracks over 12 minutes'}.
+        </p>
+      </div>
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={autoDj}
+          onChange={(e) => player.setAutoDj(e.target.checked)}
+          className="mt-0.5 size-4 accent-[var(--krill-accent)]"
+        />
+        <span>
+          <span className="font-medium">Auto-DJ</span>
+          <span className="block text-muted-foreground">
+            When the queue runs out, go on with tracks from your library that go with what you played. They
+            are picked by genre, artist, year, your ratings and your plays.
+          </span>
+        </span>
+      </label>
+      {isNative() && <BitPerfectSetting />}
+      {isDesktop() && desktopSystem() === 'Windows' && <ExclusiveSetting />}
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"

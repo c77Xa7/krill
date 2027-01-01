@@ -11,6 +11,7 @@ const p = (id: number, name: string, track_count: number, updated_at: string): P
   limit: null,
   track_count,
   folder_id: null,
+  ranked: false,
   has_picture: false,
   cover_album_ids: [],
   created_at: '2026-01-01T00:00:00Z',

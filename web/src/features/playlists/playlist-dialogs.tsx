@@ -7,6 +7,7 @@ import {
   FileText,
   Folder as FolderIcon,
   FolderInput,
+  Grid3x3,
   ImagePlus,
   Images,
   ListMusic,
@@ -33,7 +34,6 @@ import {
   deleteFolder,
   deletePlaylist,
   deletePlaylistPicture,
-  downloadText,
   exportM3U,
   listAlbums,
   listEntries,
@@ -47,16 +47,20 @@ import {
   type Folder,
   type Playlist,
 } from '@/features/playlists/api'
+import { ChartForm } from '@/features/playlists/chart-form'
+import { albumList, trackList } from '@/features/playlists/share'
 import { chooseImage, pasteAction, type Actions } from '@/features/shell/item-actions'
 import { FilterBuilder, cleanGroup, emptyRule } from '@/features/tracks/filter-builder'
 import { SortMenu } from '@/features/tracks/tracks-page'
 import { copyText } from '@/lib/clipboard'
+import { safeName, saveBlob } from '@/lib/save'
 import { createMemoryValue } from '@/lib/store'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
+type Kind = 'rename' | 'rules' | 'export' | 'folder' | 'albums' | 'chart'
 type Open =
-  | { kind: 'rename' | 'rules' | 'export' | 'folder' | 'albums'; playlist: Playlist }
+  | { kind: Kind; playlist: Playlist }
   /** Name a new folder, or rename one. */
   | { kind: 'folder-name'; folder: Folder | null }
   | null
@@ -72,12 +76,13 @@ export function PlaylistDialogs() {
   if (d?.kind === 'rules') return <SmartDialog open={!!now} onClose={close} playlist={d.playlist} />
   return (
     <Dialog open={!!now} onOpenChange={(o) => !o && close()}>
-      <DialogContent>
+      <DialogContent className={d?.kind === 'chart' ? 'md:max-w-4xl' : undefined}>
         {d?.kind === 'rename' && <RenameForm playlist={d.playlist} onDone={close} />}
         {d?.kind === 'export' && <ExportForm playlist={d.playlist} onDone={close} />}
         {d?.kind === 'folder' && <FolderForm playlist={d.playlist} onDone={close} />}
         {d?.kind === 'folder-name' && <FolderNameForm folder={d.folder} onDone={close} />}
         {d?.kind === 'albums' && <MoveAlbumsForm playlist={d.playlist} onDone={close} />}
+        {d?.kind === 'chart' && <ChartForm playlist={d.playlist} />}
       </DialogContent>
     </Dialog>
   )
@@ -90,30 +95,16 @@ export function refreshPlaylist(qc: QueryClient, id: number) {
 
 // --- a playlist's menu -------------------------------------------------------------------------
 
-/** Lines of what is known, "Album artist - Album title - Label", leaving out what is not. */
-const lines = (rows: (string | null | undefined)[][]) =>
-  rows.map((r) => r.filter((v) => v?.trim()).join(' - ')).join('\n')
-
 async function copyList(p: Playlist, what: 'albums' | 'tracks') {
   try {
     const entries = await listEntries(p.id)
     const albums = await listAlbums(albumIds(entries))
     if (what === 'albums') {
       if (!albums.length) return void toast.message('This playlist has no albums.')
-      const text = lines(albums.map((a) => [a.album_artist, a.title, a.label]))
-      return await copyText(text, `Copied ${plural(albums.length, 'album')}`)
+      return await copyText(albumList(albums, p.ranked), `Copied ${plural(albums.length, 'album')}`)
     }
     if (!entries.length) return void toast.message('This playlist is empty.')
-    const label = new Map(albums.map((a) => [a.id, a.label]))
-    const text = lines(
-      entries.map(({ track: t }) => [
-        t.title ?? t.file_name,
-        t.artist,
-        t.album,
-        t.album_id ? label.get(t.album_id) : null,
-      ]),
-    )
-    await copyText(text, `Copied ${plural(entries.length, 'track')}`)
+    await copyText(trackList(entries, albums, p.ranked), `Copied ${plural(entries.length, 'track')}`)
   } catch (e) {
     toast.error((e as Error).message)
   }
@@ -147,15 +138,14 @@ const playlistDownloads = (p: Playlist) =>
 
 /** Everything that can be done with a playlist: its page's (…) and a right-click on its cover. */
 export function playlistActions(qc: QueryClient, p: Playlist, onDeleted?: () => void): Actions {
-  const open = (kind: 'rename' | 'rules' | 'export' | 'folder' | 'albums') => () =>
-    playlistDialog.set({ kind, playlist: p })
+  const open = (kind: Kind) => () => playlistDialog.set({ kind, playlist: p })
   const smart = p.kind === 'smart'
   return {
     item: [
       smart
         ? { label: 'Edit rules…', Icon: Pencil, onSelect: open('rules') }
         : { label: 'Rename…', Icon: Pencil, onSelect: open('rename') },
-      ...(smart ? [] : [{ label: 'Move albums…', Icon: ArrowUp, onSelect: open('albums') }]),
+      ...(smart ? [] : [{ label: 'Move and rank albums…', Icon: ArrowUp, onSelect: open('albums') }]),
       { label: 'Move to folder…', Icon: FolderInput, onSelect: open('folder') },
       { label: 'Export M3U…', Icon: FileText, onSelect: open('export') },
     ],
@@ -179,9 +169,11 @@ export function playlistActions(qc: QueryClient, p: Playlist, onDeleted?: () => 
           ]
         : []),
     ],
+    // Not `share`, which is for links only the owner can make.
     copy: [
       { label: 'Album list', Icon: Disc3, onSelect: () => void copyList(p, 'albums') },
       { label: 'Track list', Icon: Music, onSelect: () => void copyList(p, 'tracks') },
+      { label: 'Chart image…', Icon: Grid3x3, onSelect: open('chart') },
     ],
     download: playlistDownloads(p),
     delete: [{ label: 'Delete…', Icon: Trash2, onSelect: () => void removePlaylist(qc, p, onDeleted) }],
@@ -218,22 +210,26 @@ export function folderActions(qc: QueryClient, folder: Folder, onDeleted?: () =>
 
 // --- the dialogs ---------------------------------------------------------------------------------
 
-/** The albums of a playlist with arrows to move them: for touch and the keyboard, where a wide
- * screen's mouse drags the covers. Nothing is saved until Save. */
+/** The albums of a playlist with arrows to move them (on a wide screen the mouse drags the covers
+ * too), and the choice to number them (decision 243). Nothing is saved until Save. */
 function MoveAlbumsForm({ playlist, onDone }: { playlist: Playlist; onDone: () => void }) {
   const qc = useQueryClient()
   const key = ['playlist', playlist.id, 'entries']
   const entries = useQuery({ queryKey: key, queryFn: () => listEntries(playlist.id) })
   const [edited, setEdited] = useState<Entry[] | null>(null)
+  const [ranked, setRanked] = useState(playlist.ranked)
   const now = edited ?? entries.data ?? []
   const ids = albumIds(now)
   const first = new Map(ids.map((id) => [id, now.find((e) => e.track.album_id === id)?.track]))
   const save = useMutation({
-    mutationFn: () =>
-      orderEntries(
-        playlist.id,
-        now.flatMap((e) => e.entry_id ?? []),
-      ),
+    mutationFn: async () => {
+      if (edited)
+        await orderEntries(
+          playlist.id,
+          edited.flatMap((e) => e.entry_id ?? []),
+        )
+      if (ranked !== playlist.ranked) await updatePlaylist(playlist.id, { ranked })
+    },
     onSuccess: () => {
       qc.setQueryData(key, now)
       refreshPlaylist(qc, playlist.id)
@@ -246,7 +242,7 @@ function MoveAlbumsForm({ playlist, onDone }: { playlist: Playlist; onDone: () =
   return (
     <>
       <div>
-        <DialogTitle>Move Albums</DialogTitle>
+        <DialogTitle>Move and Rank Albums</DialogTitle>
         <DialogDescription>
           The order of the albums in {playlist.name}. Each album’s tracks move with it.
         </DialogDescription>
@@ -254,11 +250,28 @@ function MoveAlbumsForm({ playlist, onDone }: { playlist: Playlist; onDone: () =
       {entries.isPending && <p className="text-muted-foreground">Loading…</p>}
       {entries.isError && <p className="text-destructive">{entries.error.message}</p>}
       {entries.data && !ids.length && <p className="text-muted-foreground">There are no albums to move.</p>}
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={ranked}
+          onChange={(e) => setRanked(e.target.checked)}
+          className="mt-0.5 size-4 accent-[var(--krill-accent)]"
+        />
+        <span>
+          <span className="font-medium">Number the albums</span>
+          <span className="block text-muted-foreground">
+            A ranking: the number shows on each cover and in what you share.
+          </span>
+        </span>
+      </label>
       <ol aria-label="Albums" className="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1">
         {ids.map((id, i) => {
           const t = first.get(id)
           return (
             <li key={id} className="flex items-center gap-3 rounded-lg bg-surface-raised px-2 py-1.5">
+              {ranked && (
+                <span className="w-8 shrink-0 text-right font-mono font-medium tabular-nums">{i + 1}</span>
+              )}
               <Cover kind="album" id={t?.has_art ? id : null} size={96} className="w-10 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{t?.album}</span>
@@ -289,7 +302,10 @@ function MoveAlbumsForm({ playlist, onDone }: { playlist: Playlist; onDone: () =
         })}
       </ol>
       <div className="flex justify-end">
-        <Button disabled={!edited || save.isPending} onClick={() => save.mutate()}>
+        <Button
+          disabled={(!edited && ranked === playlist.ranked) || save.isPending}
+          onClick={() => save.mutate()}
+        >
           Save
         </Button>
       </div>
@@ -437,12 +453,12 @@ function ExportForm({ playlist, onDone }: { playlist: Playlist; onDone: () => vo
   const [mode, setMode] = useState<'relative' | 'absolute'>('relative')
   const [prefix, setPrefix] = useState('')
   const run = useMutation({
-    mutationFn: () => exportM3U(playlist.id, mode === 'absolute' ? prefix.trim() : null),
-    onSuccess: (text) => {
-      const safe = playlist.name.replace(/[^\p{L}\p{N} ._-]/gu, '_').trim() || 'playlist'
-      downloadText(text, `${safe}.m3u8`)
-      onDone()
+    mutationFn: async () => {
+      const text = await exportM3U(playlist.id, mode === 'absolute' ? prefix.trim() : null)
+      const file = new Blob([text], { type: 'audio/x-mpegurl;charset=utf-8' })
+      await saveBlob(file, `${safeName(playlist.name, 'playlist')}.m3u8`)
     },
+    onSuccess: onDone,
     onError: (e) => toast.error(e.message),
   })
   function onSubmit(e: FormEvent) {

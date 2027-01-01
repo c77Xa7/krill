@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { call } from '@/features/auth/api'
 import { CastEngine, startCasting } from '@/features/player/cast'
 import { WebAudioEngine, browserDeps, type Engine } from '@/features/player/engine'
+import { OutputEngine } from '@/features/player/exclusive'
 import { NativeEngine } from '@/features/player/native-engine'
 import {
   QueuePlayer,
@@ -15,7 +16,14 @@ import type { PlayableTrack } from '@/features/player/queue'
 import { clientPrefs, devicePrefs } from '@/features/transcode/api'
 import { getClient, serverUrlStore } from '@/lib/connection'
 import { onOtherProfile } from '@/lib/profile'
-import { KrillPlayer, isNative, nativeNetwork, type LocalSource } from '@/lib/platform'
+import {
+  KrillPlayer,
+  desktopSystem,
+  isDesktop,
+  isNative,
+  nativeNetwork,
+  type LocalSource,
+} from '@/lib/platform'
 
 const KEY = 'krill.player'
 
@@ -28,8 +36,13 @@ export function absolute(url: string): string {
 }
 
 // In the browser the Web Audio engine plays behind the cast engine, which hands over to a
-// Chromecast while one is connected (decision 141). Android casts natively.
-const castEngine = isNative() ? null : new CastEngine(new WebAudioEngine(browserDeps()))
+// Chromecast while one is connected (decision 141). Android casts natively. The Windows app can
+// play past Windows' mixer instead (decision 242).
+function computerEngine(): Engine {
+  const web = new WebAudioEngine(browserDeps())
+  return isDesktop() && desktopSystem() === 'Windows' ? new OutputEngine(web) : web
+}
+const castEngine = isNative() ? null : new CastEngine(computerEngine())
 const nativeEngine = castEngine ? null : new NativeEngine(KrillPlayer)
 
 function createPlayer(): Player {
@@ -55,6 +68,10 @@ function createPlayer(): Player {
           art_url: absolute(info.art_url),
         }
       },
+      similar: async (from, exclude) =>
+        (await call(getClient().POST('/api/tracks/similar', { body: { ...from, exclude, limit: 25 } }))).map(
+          playable,
+        ),
       // On Android the native player counts plays (also from Android Auto and with the app
       // closed) and sends them, offline ones later (T11.1, T11.4).
       reportPlay: async (trackId, kind, seconds) => {
@@ -101,6 +118,17 @@ nativeNetwork.subscribe(() => {
   if (devicePrefs.get().policy === 'mobile') player.reloadStreams()
 })
 startCasting(castEngine)
+if (isNative()) {
+  // Android Auto plays by itself, with the same settings.
+  let sent = ''
+  const send = () => {
+    const { crossfade, autoDj } = player.getState()
+    if (sent === (sent = `${crossfade} ${autoDj}`)) return
+    KrillPlayer.setPlayback({ crossfade, autoDj }).catch(() => undefined)
+  }
+  player.subscribe(send)
+  send()
+}
 // Another profile has a queue of its own.
 onOtherProfile(() => player.clear())
 

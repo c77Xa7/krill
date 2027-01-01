@@ -30,7 +30,7 @@ from app import settings_service
 from app.db import get_sessionmaker
 from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext
-from app.library import folders, grouping, organise, personal, writer
+from app.library import folders, grouping, loudness, organise, personal, writer
 from app.library.audio_hash import HashError, audio_hash
 from app.library.models import (
     ChangePlanItem,
@@ -51,6 +51,10 @@ log = logging.getLogger(__name__)
 BATCH = 200
 HASH_BATCH = 20
 HASH_CONCURRENCY = 2  # HDDs and SMB shares do not like many parallel readers
+
+
+# Belong to the audio, not to a reading of the file: a scan or a move leaves them as they are.
+_MEASURED = ("loudness", "loudness_peak", "loudness_hash")
 
 
 class ScanAborted(Exception):
@@ -195,7 +199,7 @@ async def _upsert(
         )
     stmt = insert(Track).values(values)
     keep = {"id", "library_root_id", "relative_path", "created_at", "search", "audio_hash"}
-    keep |= {"hash_mtime", "album_id"}
+    keep |= {"hash_mtime", "album_id", *_MEASURED}
     set_ = {c.name: stmt.excluded[c.name] for c in Track.__table__.columns if c.name not in keep}
     set_["updated_at"] = func.now()
     result = await db.execute(
@@ -484,7 +488,7 @@ async def enqueue_hash_if_idle(db: AsyncSession) -> None:
 _FILE_COLUMNS = [
     c.name
     for c in Track.__table__.columns
-    if c.name not in {"id", "created_at", "search", "album_id", "updated_at"}
+    if c.name not in {"id", "created_at", "search", "album_id", "updated_at", *_MEASURED}
 ]
 
 
@@ -612,6 +616,8 @@ async def hash_tracks(ctx: JobContext) -> dict[str, Any]:
             db.expunge_all()
             await ctx.progress({"hashed": hashed, "moved": moved})
         moved += await _merge_copied(db)
+        await loudness.enqueue_if_needed(db)
+        await db.commit()
     return {"hashed": hashed, "moved": moved, "failed": failed}
 
 

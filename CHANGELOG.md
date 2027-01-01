@@ -6,12 +6,30 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
 ### Added
 - A sleep timer, the moon in the player: music pauses after 15 to 90 minutes or when the track ends, and radio stops
   after the time you choose. On Android it also works with the screen off.
 - Play History, in the menu (☰): every play, newest first, and your top tracks, albums and artists of the last 7 days,
   30 days, year or all time.
 - Smart playlists can be in random order, which is new every day. With a limit, that is a daily pick from your library.
+- Auto-DJ: music goes on when the queue runs out, with tracks that go with what you played. Turn it on in the queue or in
+  Settings → Playback. Play similar, in the menu of a track, album or artist, starts from that one, and Auto-DJ in the
+  menu (☰) plays a genre, a decade or anything from your library.
+- Volume levelling for tracks without ReplayGain tags: Settings → Library → Scanning → Measure loudness works it out in
+  the background, without changing your files. Off until you turn it on.
+- Crossfade, in Settings → Playback: one track runs into the next over 2 to 12 seconds. Albums still play without gaps.
+- Lyrics from LRCLIB for tracks without their own, and a biography and similar artists on the artist page (Wikipedia and Deezer). Both are off until you turn them on in Settings → Library → Lyrics and Artists.
+- Virtual tags: columns made from a track's other tags, such as "{genre} {decade}s", in the Tracks tab's Columns menu. They sort, and filter tracks and smart playlists, like any other column.
+- Android: Keep played music, in Downloads. Tracks you play stay on the phone, up to a size you choose, and play without a network.
+- Android: Bit-perfect USB, in Settings, Playback. On Android 14 and newer, music goes to a USB DAC unchanged, at each track's own sample rate, if the phone supports it. Off by default.
+- Windows app: Exclusive output (WASAPI), in Settings, Playback. Music goes straight to the sound device of your choice,
+  past Windows' mixer, at each track's own sample rate. Off by default.
+- Rank the albums of a playlist: Move and rank albums… in its menu numbers them, and moves them up and down. The number
+  is on each cover and in what you share.
+- Share, in a playlist's menu, takes the place of Copy: the album list, the track list, and a chart image, with the
+  covers five to a row and the names, labels and genres beside them. Copy it or save it as a PNG.
 
 ### Changed
 - Every section in Settings is folded behind its heading, as Genres, Moods and Styles was. Press one to open it. A
@@ -30,6 +48,8 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ### Fixed
 - Minimising Now Playing on a phone no longer shows that view's colour in the player bar for a moment.
+- On phones, Play and Shuffle stay on one row beside a playlist's picture, also while it plays.
+- Android: Export M3U saves its file in the phone's Downloads folder; before, nothing happened.
 
 ## [0.8.1] - 2026-12-31
 

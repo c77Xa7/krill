@@ -1,6 +1,7 @@
 """Lyrics (T6.7): a sidecar `.lrc` next to the file first, then embedded lyrics (ID3 SYLT, then
 USLT / Vorbis LYRICS / MP4 ©lyr, which the scan stores as the `lyrics` tag). Text with LRC time
-tags is synced; anything else is plain. Read only: nothing here writes files."""
+tags is synced; anything else is plain. Last, when the owner turned it on, LRCLIB (library/
+online.py). Read only: nothing here writes files."""
 
 import asyncio
 import contextlib
@@ -11,7 +12,7 @@ from pathlib import Path
 from mutagen.id3 import ID3, ID3NoHeaderError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.library import writer
+from app.library import online, writer
 from app.library.models import Track
 
 MAX_LRC_BYTES = 512 * 1024
@@ -31,7 +32,7 @@ class Line:
 class Lyrics:
     synced: list[Line] | None
     plain: str | None
-    source: str  # sidecar | embedded
+    source: str  # sidecar | embedded | online
 
 
 def _ms(m: re.Match[str]) -> int:
@@ -120,6 +121,6 @@ async def get(db: AsyncSession, track: Track) -> Lyrics | None:
         return found
     if sylt:
         return Lyrics(synced=sylt, plain="\n".join(x.text for x in sylt), source="embedded")
-    if embedded:
-        return _from_text("\n".join(embedded), "embedded")
-    return None
+    if embedded and (found := _from_text("\n".join(embedded), "embedded")):
+        return found
+    return _from_text(await online.lyrics(db, track) or "", "online")

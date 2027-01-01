@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnSizingState, type Updater } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, ArrowUp, Play, ListEnd, ListStart } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 import {
@@ -29,9 +29,11 @@ import {
   COLUMNS,
   cellContent,
   formatValue,
+  virtualColumns,
   type ColumnLayout,
   type ColumnMeta,
 } from '@/features/tracks/columns'
+import type { VirtualTag } from '@/features/tracks/virtual-tags'
 import { flash } from '@/lib/flash'
 import { useHold } from '@/lib/hold'
 import { usePhoneLayout } from '@/lib/phone'
@@ -46,10 +48,14 @@ const ROW = 48 // a 44px card and 4px between them
 const ART = 52 // the artwork's column
 const PHONE_ROW = 64 // phones, list and table: a 56px card like the album page's rows, and 8px between them
 
+const NONE: VirtualTag[] = []
+
 export interface TracksTableProps {
   /** Phones: fixed two-line rows in place of the columns, so nothing scrolls sideways. */
   list?: boolean
   query: TrackQuery
+  /** The user's virtual tags, for their columns. */
+  virtualTags?: VirtualTag[]
   layout: ColumnLayout
   onLayoutChange?: (l: ColumnLayout) => void
   onSortChange?: (sort: SortKey[]) => void
@@ -67,6 +73,7 @@ export interface TracksTableProps {
 export function TracksTable({
   list: listView = false,
   query,
+  virtualTags = NONE,
   layout,
   onLayoutChange,
   onSortChange,
@@ -93,9 +100,14 @@ export function TracksTable({
   const focused = focusedTrack.use()
 
   const qc = useQueryClient()
+  const patterns = virtualTags.map((t) => t.pattern)
+  const tagKey = JSON.stringify(virtualTags)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- by content: the array is new every time
+  const columns = useMemo(() => [...COLUMNS, ...virtualColumns(virtualTags)], [tagKey])
+  const pageKey = (p: number) => ['track-query', query, p, ...(patterns.length ? [patterns] : [])]
   const pageQuery = (p: number) => ({
-    queryKey: ['track-query', query, p],
-    queryFn: () => queryTracks(query, { offset: p * PAGE, limit: PAGE, with_total: p === 0 }),
+    queryKey: pageKey(p),
+    queryFn: () => queryTracks(query, { offset: p * PAGE, limit: PAGE, with_total: p === 0 }, patterns),
     staleTime: 60_000,
   })
   const first = useQuery(pageQuery(0))
@@ -108,7 +120,7 @@ export function TracksTable({
   const table = useReactTable({
     // Only headers and sizing come from TanStack Table; rows render from the page cache.
     data: [],
-    columns: COLUMNS,
+    columns,
     getCoreRowModel: getCoreRowModel(),
     manualSorting: true,
     columnResizeMode: 'onChange',
@@ -158,7 +170,7 @@ export function TracksTable({
   /** The row at an index if its page is loaded (in view now, or still cached). */
   const rowAt = (i: number): TrackRow | undefined => {
     const p = Math.floor(i / PAGE)
-    const items = loaded.get(p) ?? qc.getQueryData<{ items: TrackRow[] }>(['track-query', query, p])?.items
+    const items = loaded.get(p) ?? qc.getQueryData<{ items: TrackRow[] }>(pageKey(p))?.items
     return items?.[i % PAGE]
   }
 

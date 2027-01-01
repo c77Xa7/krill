@@ -40,6 +40,7 @@ class PlaylistOut(BaseModel):
     limit: int | None
     track_count: int
     folder_id: int | None
+    ranked: bool = Field(description="Its albums are numbered by their place in it")
     has_picture: bool = Field(description="The user gave it a picture of its own")
     cover_album_ids: list[int] = Field(
         description="Up to 4 albums whose covers make its default picture"
@@ -66,6 +67,7 @@ class PlaylistPatch(BaseModel):
         default=None, ge=0, le=svc.MAX_SMART_LIMIT, description="0 removes it"
     )
     folder_id: int | None = Field(default=None, ge=0, description="0 takes it out of its folder")
+    ranked: bool | None = Field(default=None, description="Manual playlists: number its albums")
 
     @field_validator("name")
     @classmethod
@@ -153,6 +155,7 @@ async def _out(db: DbSession, p: Playlist, pictured: set[str] | None = None) -> 
         limit=p.limit,
         track_count=await svc.count(db, p),
         folder_id=p.folder_id,
+        ranked=p.ranked,
         has_picture=str(p.id) in pictured,
         cover_album_ids=await svc.cover_albums(db, p),
         created_at=p.created_at,
@@ -246,7 +249,11 @@ async def update_playlist(
         except svc.PlaylistError as e:
             raise _err(e) from e
         p.limit = limit
-    if body.name is not None or body.query is not None or body.limit is not None:
+    if body.ranked is not None:
+        if p.kind != "manual":
+            raise HTTPException(status.HTTP_409_CONFLICT, "A smart playlist has no ranks.")
+        p.ranked = body.ranked
+    if body.model_dump(exclude={"folder_id"}, exclude_none=True):
         p.updated_at = datetime.now(UTC)
         await db.flush()
     if body.folder_id is not None:

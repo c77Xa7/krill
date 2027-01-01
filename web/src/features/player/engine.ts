@@ -19,6 +19,8 @@ export interface EngineSource {
   duration: number | null
   /** Linear gain from ReplayGain. */
   gain: number
+  /** Crossfade: seconds its start overlaps the end of the track before it. */
+  fade?: number
   /** Media type of the stream, for a Chromecast (decision 141). */
   contentType?: string
   /** The link a Chromecast can open by itself; none for a downloaded track. */
@@ -81,17 +83,24 @@ export interface Engine {
 export const LONG_TRACK_SECONDS = 12 * 60
 const LEAD = 0.05 // seconds between scheduling and the first sample, so starts never clip
 const CACHE = 3
+/** Equal power, so the music does not dip in the middle of a crossfade. */
+const FADE_IN = Float32Array.from({ length: 65 }, (_, i) => Math.sin(((i / 64) * Math.PI) / 2))
+const FADE_OUT = FADE_IN.slice().reverse()
 
 // The parts of the Web Audio API the engine uses, so tests can pass a fake.
 export interface AudioParamLike {
   value: number
+}
+export interface RampParamLike extends AudioParamLike {
+  setValueCurveAtTime(values: Float32Array, startTime: number, duration: number): unknown
+  cancelScheduledValues(startTime: number): unknown
 }
 export interface AudioNodeLike {
   connect(dest: AudioNodeLike): unknown
   disconnect(): void
 }
 export interface GainNodeLike extends AudioNodeLike {
-  gain: AudioParamLike
+  gain: RampParamLike
 }
 export interface BiquadLike extends AudioNodeLike {
   type: BiquadFilterType
@@ -152,6 +161,8 @@ export const browserDeps = (): WebEngineDeps => ({
 interface Voice {
   src: EngineSource
   gain: GainNodeLike
+  /** After `gain`: the crossfade, 1 outside one. */
+  fade: GainNodeLike
   buffer: BufferLike | null
   node: BufferSourceLike | null
   el: HTMLAudioElement | null
@@ -167,6 +178,8 @@ export class WebAudioEngine implements Engine {
   private eq: EqCurve | null = null
   private cur: Voice | null = null
   private scheduled: Voice | null = null
+  /** The track before, still fading out under the current one. */
+  private fading: Voice | null = null
   private nextSrc: EngineSource | null = null
   private status: EngineStatus = 'stopped'
   private pausedAt = 0
@@ -199,7 +212,10 @@ export class WebAudioEngine implements Engine {
     this.status = s
     this.emit({ type: 'status', status: s })
     if (s === 'playing' && this.timer === null) {
-      this.timer = this.deps.setInterval(() => this.emit({ type: 'time', position: this.position }), 250)
+      this.timer = this.deps.setInterval(() => {
+        this.takeOver()
+        this.emit({ type: 'time', position: this.position })
+      }, 250)
     } else if (s !== 'playing' && this.timer !== null) {
       this.deps.clearInterval(this.timer)
       this.timer = null
@@ -263,8 +279,10 @@ export class WebAudioEngine implements Engine {
     const ctx = this.context()
     const gain = ctx.createGain()
     gain.gain.value = src.gain
-    gain.connect(this.master as GainNodeLike)
-    return { src, gain, buffer, node: null, el: null, elNode: null, zero: 0 }
+    const fade = ctx.createGain()
+    gain.connect(fade)
+    fade.connect(this.master as GainNodeLike)
+    return { src, gain, fade, buffer, node: null, el: null, elNode: null, zero: 0 }
   }
 
   /** Start a buffer voice at context time `when`, from `offset` seconds into the track. */
@@ -301,9 +319,32 @@ export class WebAudioEngine implements Engine {
       v.el = null
     }
     v.gain.disconnect()
+    v.fade.disconnect()
+  }
+
+  private unfade(v: Voice) {
+    v.fade.gain.cancelScheduledValues(0)
+    v.fade.gain.value = 1
+  }
+
+  /** In a crossfade the next track is the current one from its first sound on. */
+  private takeOver() {
+    const next = this.scheduled
+    if (!next || !this.cur || (this.ctx?.currentTime ?? 0) < next.zero) return
+    this.silence(this.fading)
+    this.fading = this.cur
+    this.cur = next
+    this.scheduled = null
+    this.nextSrc = null
+    this.emit({ type: 'advanced', key: next.src.key })
   }
 
   private onVoiceEnded(v: Voice) {
+    if (v === this.fading) {
+      this.silence(v)
+      this.fading = null
+      return
+    }
     if (v !== this.cur) return
     const next = this.scheduled
     this.silence(v)
@@ -320,7 +361,9 @@ export class WebAudioEngine implements Engine {
     }
   }
 
-  /** Schedule the next buffer to start on the sample the current one ends. */
+  /** Schedule the next buffer to start on the sample the current one ends, or before it for a
+   * crossfade. shortcut: tracks over LONG_TRACK_SECONDS play from an <audio> element and do not
+   * crossfade; time them by the element if someone wants it. */
   private schedule() {
     const cur = this.cur
     const src = this.nextSrc
@@ -332,8 +375,14 @@ export class WebAudioEngine implements Engine {
         if (token !== this.token || this.nextSrc !== src || this.scheduled || this.cur !== cur) return
         if (this.status !== 'playing' || !cur.buffer) return
         const v = this.voice(src, buffer)
-        const when = Math.max(cur.zero + cur.buffer.duration, (this.ctx?.currentTime ?? 0) + LEAD)
+        const end = cur.zero + cur.buffer.duration
+        const fade = Math.min(src.fade ?? 0, cur.buffer.duration / 2, buffer.duration / 2)
+        const when = Math.max(end - fade, (this.ctx?.currentTime ?? 0) + LEAD)
         this.startBuffer(v, when, 0)
+        if (end - when > LEAD) {
+          v.fade.gain.setValueCurveAtTime(FADE_IN, when, end - when)
+          cur.fade.gain.setValueCurveAtTime(FADE_OUT, when, end - when)
+        }
         this.scheduled = v
       })
       .catch(() => {
@@ -342,14 +391,24 @@ export class WebAudioEngine implements Engine {
   }
 
   private unschedule() {
+    if (this.scheduled && this.cur) this.unfade(this.cur)
     this.silence(this.scheduled)
     this.scheduled = null
+  }
+
+  /** The track before stops at once: the user paused, moved or went elsewhere. */
+  private endFade() {
+    if (!this.fading) return
+    this.silence(this.fading)
+    this.fading = null
+    if (this.cur) this.unfade(this.cur)
   }
 
   async load(src: EngineSource, { autoplay, startAt = 0 }: { autoplay: boolean; startAt?: number }) {
     const token = ++this.token
     this.wanted = autoplay
     this.unschedule()
+    this.endFade()
     this.silence(this.cur)
     this.cur = null
     this.pausedAt = startAt
@@ -391,7 +450,8 @@ export class WebAudioEngine implements Engine {
   }
 
   setNext(src: EngineSource | null) {
-    if (src?.key === this.nextSrc?.key && src?.url === this.nextSrc?.url) return
+    const old = this.nextSrc
+    if (src?.key === old?.key && src?.url === old?.url && src?.fade === old?.fade) return
     this.unschedule()
     this.nextSrc = src
     if (src && !this.useElement(src)) void this.decode(src).catch(() => undefined) // preload
@@ -428,10 +488,12 @@ export class WebAudioEngine implements Engine {
 
   pause() {
     this.wanted = false
+    if (this.status === 'playing') this.takeOver()
     const v = this.cur
     if (!v || this.status !== 'playing') return
     this.pausedAt = this.position
     this.unschedule()
+    this.endFade()
     if (v.el) v.el.pause()
     else if (v.node) {
       v.node.onended = null
@@ -445,6 +507,7 @@ export class WebAudioEngine implements Engine {
   stop() {
     this.token++
     this.unschedule()
+    this.endFade()
     this.silence(this.cur)
     this.cur = null
     this.nextSrc = null
@@ -466,6 +529,7 @@ export class WebAudioEngine implements Engine {
       return
     }
     this.unschedule()
+    this.endFade()
     if (v.node) {
       v.node.onended = null
       v.node.stop()
