@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MenuHighlight } from '@/components/ui/menu'
 import { suggestValues } from '@/features/library/api'
+import { genreNames, useTerms } from '@/features/radio/terms'
 import { fieldName } from '@/features/tidy/api'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -67,13 +68,13 @@ const MOST = 200 // suggestions shown: MusicBrainz has 2,200 genres
 
 /** A tag field's text box that suggests values the library already has for that field, starting
  * with what is typed (for several values, the part after the last ";"). Arrows move through the
- * list, Enter picks, Escape closes it. With `suggestions` it offers those instead, the
- * first of them on a click in the empty box. */
+ * list, Enter picks, Escape closes it. With `suggestions` it offers those instead, and for genres
+ * the list chosen in Settings: names with the typed text anywhere in them, and on a click too. */
 export function TagInput({
   field,
   value,
   onValue,
-  suggestions,
+  suggestions: given,
   ...props
 }: { field: string; value: string; onValue: (v: string) => void; suggestions?: string[] } & Omit<
   ComponentProps<typeof Input>,
@@ -89,14 +90,19 @@ export function TagInput({
     const t = setTimeout(() => setQ(part), 150)
     return () => clearTimeout(t)
   }, [part])
+  const isGenre = field.toLowerCase() === 'genre'
+  const terms = useTerms('genre', open && isGenre)
+  const suggestions = isGenre ? genreNames(terms.data ?? []) : given
   const list = useQuery({
     queryKey: ['tag-suggest', field, q],
     queryFn: () => suggestValues(field, q),
     enabled: open && !suggestions && q !== '' && !NO_SUGGESTIONS.has(field.toLowerCase()),
     staleTime: 60_000,
   })
-  const has = (v: string) => v.toLowerCase().includes(part.toLowerCase())
-  const items = (suggestions?.filter(has) ?? list.data ?? []).filter((v) => v !== part).slice(0, MOST)
+  // Where the typed text is in a name; names that start with it come first.
+  const at = (v: string) => v.toLowerCase().indexOf(part.toLowerCase())
+  const found = suggestions?.filter((v) => at(v) >= 0).sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
+  const items = (found ?? list.data ?? []).filter((v) => v !== part).slice(0, MOST)
   const shown = open && (!!suggestions || q !== '') && items.length > 0
 
   // Escape closes the list, not the dialog around it: the dialog listens on the document, so

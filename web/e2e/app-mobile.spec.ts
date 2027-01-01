@@ -420,7 +420,7 @@ test('settings list signed-in devices and sign one out', async ({ signedIn: page
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
 })
 
-test('the play button and its shadow stay clear of the player bar’s edge, and can be told from a black bar', async ({
+test('the play button and its shadow stay clear of the player bar’s edge, black on dark grey', async ({
   signedIn: page,
   request,
   token,
@@ -438,9 +438,11 @@ test('the play button and its shadow stay clear of the player bar’s edge, and 
     const bar = page.getByRole('region', { name: 'Player' })
     const play = bar.getByRole('button', { name: /^(Play|Pause)$/ })
     await expect(play).toBeVisible()
-    await page.screenshot({ path: 'test-results/screens/phone-bars-black.png' })
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'lively') // the saved theme is in
+    await page.screenshot({ path: 'test-results/screens/phone-bars.png' })
     const shadow = await play.evaluate((el) => getComputedStyle(el).boxShadow)
-    expect(shadow).toContain('oklab(') // the tabs' colour, darkened
+    expect(shadow).toContain('rgb(15, 15, 16)')
+    expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(79, 79, 85)')
     const down = Number(/\) \d+px (\d+)px/.exec(shadow)?.[1])
     const bottom = (el: Element) => el.getBoundingClientRect().bottom
     const edge = await bar.evaluate((el) => parseFloat(getComputedStyle(el).borderBottomWidth))
@@ -459,16 +461,6 @@ test('the play button and its shadow stay clear of the player bar’s edge, and 
     const at = await circle.evaluate(box)
     expect(at[2]).toBe(at[3])
     expect(at).toEqual(await nav.locator('[aria-current] [data-tab-mark]').evaluate(box))
-    // Another accent keeps the black shadow.
-    await put('ui.theme', {
-      mode: 'light',
-      accents,
-      look: 'lively',
-      livelyAccents: { dark: '#FF7A00', light: '#FF7A00' },
-    })
-    await page.reload()
-    await expect.poll(() => play.evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('oklab(')
-    await page.screenshot({ path: 'test-results/screens/phone-bars-orange.png' })
   } finally {
     await put('ui.player_accent', false)
     await put('ui.theme', { mode: 'dark', accents })
@@ -492,6 +484,7 @@ test('now playing shrinks into the player bar in the bar’s own colour', async 
     await page.getByRole('table', { name: 'Tracks' }).getByRole('row').nth(1).click()
     const bar = page.getByRole('region', { name: 'Player' })
     await expect(bar).toHaveClass(/player-accent/)
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'lively') // the saved theme is in
     const fill = (el: Element) => getComputedStyle(el).backgroundColor
     const colour = await bar.evaluate(fill)
     const button = await bar.getByRole('button', { name: 'Pause' }).evaluate(fill)

@@ -20,6 +20,8 @@ GENRE_LIST = "ui.genre_list"
 # asked for, as MusicBrainz is often too busy to answer and can be switched off. For a newer copy:
 # curl "https://musicbrainz.org/ws/2/genre/all?fmt=txt"
 MUSICBRAINZ_GENRES = Path(__file__).with_name("musicbrainz_genres.txt")
+ABBREVIATIONS = {"aor", "asmr", "bh", "eai", "ebm", "edm", "fm", "idm", "mpb", "nrg", "nwobhm",
+                 "opm", "rkt", "tbm", "uk", "us", "ytpmv"}  # fmt: skip
 
 
 def clean(name: str) -> str:
@@ -30,10 +32,19 @@ def key(name: str) -> str:
     return clean(name).casefold()
 
 
+def capitals(genre: str) -> str:
+    """MusicBrainz writes genres in lower case: "deep house" -> "Deep House"."""
+    return re.sub(
+        r"(^|[\s\-/&])(\w+)",
+        lambda m: m[1] + (m[2].upper() if m[2] in ABBREVIATIONS else m[2][0].upper() + m[2][1:]),
+        genre,
+    )
+
+
 @cache
 def musicbrainz_genres() -> dict[str, str]:
     names = MUSICBRAINZ_GENRES.read_text(encoding="utf-8").splitlines()
-    return {k: clean(n) for n in names if (k := key(n))}
+    return {k: capitals(clean(n)) for n in names if (k := key(n))}
 
 
 async def listed_genres(db: AsyncSession, user_id: int) -> dict[str, str]:

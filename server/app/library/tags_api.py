@@ -210,7 +210,7 @@ async def edit_tags(track_id: int, body: TagEdit, auth: CurrentAuth, db: DbSessi
 
 @router.get("/tags/suggest")
 async def suggest_values(
-    auth: CurrentAuth,
+    _: CurrentAuth,
     db: DbSession,
     field: Annotated[str, Query(min_length=1, max_length=64)],
     prefix: Annotated[str, Query(max_length=200)] = "",
@@ -218,10 +218,8 @@ async def suggest_values(
 ) -> list[str]:
     """Values a tag field already has on present tracks that start with `prefix` (without
     case), most used first: the tag editors' suggestions. Spellings that differ only in case
-    count as one value, shown as its most common spelling. Genres go on with those of the genre
-    list the user chose."""
+    count as one value, shown as its most common spelling."""
     from app.library.query import like_escape
-    from app.radio import vocab
 
     key = _key(field)
     if RESERVED.match(key) or not FIELD_NAME.match(key):
@@ -236,12 +234,7 @@ async def suggest_values(
         .order_by(func.count().desc(), low)
         .limit(limit)
     )
-    out = list(rows.scalars())
-    if key == "genre" and len(out) < limit:
-        have, start = {vocab.key(v) for v in out}, vocab.key(prefix)
-        listed = await vocab.listed_genres(db, auth[0].id)
-        out += [n for k, n in listed.items() if k.startswith(start) and k not in have]
-    return out[:limit]
+    return list(rows.scalars())
 
 
 @router.get("/tracks/{track_id}/history")

@@ -33,6 +33,10 @@ export const DEFAULT_THEME: ThemePrefs = {
 // ui.theme) wins once signed in, so the choice follows the user (features/shell/theme-sync.ts).
 export const themeStore = createStoredValue<ThemePrefs>('krill.theme', DEFAULT_THEME)
 
+/** As dark as an accent gets, and Lively's own: a black one cannot be told from its shadow. */
+export const DARK_GREY = '#4F4F55'
+const BLACKS = ['#0F0F10', '#111111'] // the blacks that could be picked until 0.8.1
+
 /** Accent presets (DESIGN.md 1.3). `modes` limits a preset to one mode. */
 export const PRESETS: { name: string; hex: string; modes?: ResolvedMode[] }[] = [
   { name: 'Electric Blue', hex: '#0266FC' },
@@ -43,18 +47,18 @@ export const PRESETS: { name: string; hex: string; modes?: ResolvedMode[] }[] = 
   { name: 'Ultra Violet', hex: '#7B2CFF' },
   { name: 'Mint', hex: '#00E5A0' },
   { name: 'Alarm Red', hex: '#FF3B30' },
-  { name: 'Ink', hex: '#111111', modes: ['light'] },
+  { name: 'Dark Grey', hex: DARK_GREY, modes: ['light'] },
   { name: 'Chalk', hex: '#F5F5F0', modes: ['dark'] },
 ]
 
 /** Lively's blocks of colour: black text is readable on each. */
 export const LIVELY_COLORS = ['#00E5A0', '#FF5F1F', '#FFE600', '#C6FF00', '#FF2E88']
-/** Lively's own accent, --ink in index.css. */
-export const LIVELY_BLACK = '#0F0F10'
 
 /** The accent chosen for a mode, in the style that is on. */
-export const accentOf = (prefs: ThemePrefs, mode: ResolvedMode) =>
-  prefs.look === 'lively' ? (prefs.livelyAccents?.[mode] ?? LIVELY_BLACK) : prefs.accents[mode]
+export function accentOf(prefs: ThemePrefs, mode: ResolvedMode): string {
+  const hex = prefs.look === 'lively' ? prefs.livelyAccents?.[mode] : prefs.accents[mode]
+  return !hex || BLACKS.includes(hex.toUpperCase()) ? DARK_GREY : hex
+}
 
 /** Lively in new colours: each block another than now. The accent stays the user's. */
 export function shuffled(prefs: ThemePrefs): ThemePrefs {
@@ -189,13 +193,12 @@ export function applyTheme(prefs: ThemePrefs = themeStore.get()) {
   )
   root.toggleAttribute('data-main-color', lively && !!prefs.mainColor)
   const chosen = accentOf(prefs, resolved)
-  const black = lively && chosen === LIVELY_BLACK
-  // On Lively's blocks: black without these.
-  root.style.setProperty('--block-accent', lively && !black ? chosen : null)
-  root.style.setProperty('--block-accent-fg', lively && !black ? accentForeground(chosen) : null)
-  root.toggleAttribute('data-black-accent', luminance(chosen) < 0.02) // its shadows are not (index.css)
-  // Black cannot be seen on the dark panels beside the blocks: the header's colour there.
-  const accent = black && resolved === 'dark' ? (prefs.blocks ?? LIVELY_COLORS)[3] : chosen
+  // On Lively's blocks.
+  root.style.setProperty('--block-accent', lively ? chosen : null)
+  root.style.setProperty('--block-accent-fg', lively ? accentForeground(chosen) : null)
+  // Dark grey cannot be seen on the dark panels beside the blocks: the header's colour there.
+  const unseen = lively && resolved === 'dark' && chosen === DARK_GREY
+  const accent = unseen ? (prefs.blocks ?? LIVELY_COLORS)[3] : chosen
   root.style.setProperty('--krill-accent', accent)
   root.style.setProperty('--krill-accent-fg', accentForeground(accent))
   // Android app: status and navigation bar icons readable on Krill's colours, not the phone's

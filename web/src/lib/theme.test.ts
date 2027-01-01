@@ -6,7 +6,7 @@ describe('accentForeground', () => {
     ['#FF2E88', '#111111'], // Hot Pink
     ['#C6FF00', '#111111'], // Acid Lime
     ['#7B2CFF', '#FFFFFF'], // Ultra Violet
-    ['#111111', '#FFFFFF'], // Ink
+    ['#4F4F55', '#FFFFFF'], // Dark Grey
     ['#F5F5F0', '#111111'], // Chalk
   ])('%s gets %s', (accent, fg) => {
     expect(accentForeground(accent)).toBe(fg)
@@ -74,8 +74,8 @@ describe('Lively colours', () => {
         expect(contrastRatio(block, text)).toBeGreaterThan(4.5)
   })
 
-  it('have black as their accent until another is picked', async () => {
-    const { LIVELY_BLACK, accentOf, applyTheme, parseTheme } = await import('./theme')
+  it('have dark grey as their accent until another is picked', async () => {
+    const { DARK_GREY, accentOf, applyTheme, parseTheme } = await import('./theme')
     const css = (name: string) => document.documentElement.style.getPropertyValue(name)
     const accents = { dark: '#123456', light: '#654321' }
     // Saved by 0.7.3 or older: random accents, and Classic's beside them.
@@ -87,12 +87,14 @@ describe('Lively colours', () => {
     })
     expect(old).toEqual({ mode: 'light', look: 'lively', accents })
     if (!old) return
-    expect(accentOf(old, 'light')).toBe(LIVELY_BLACK)
+    expect(accentOf(old, 'light')).toBe(DARK_GREY)
     applyTheme(old)
-    expect(css('--krill-accent')).toBe(LIVELY_BLACK)
-    expect(css('--block-accent')).toBe('')
-    applyTheme({ ...old, mode: 'dark' }) // black is not seen on dark panels
+    expect(css('--krill-accent')).toBe(DARK_GREY)
+    expect(css('--block-accent')).toBe(DARK_GREY)
+    expect(css('--block-accent-fg')).toBe('#FFFFFF')
+    applyTheme({ ...old, mode: 'dark' }) // it is not seen on dark panels
     expect(css('--krill-accent')).toBe('#C6FF00')
+    expect(css('--block-accent')).toBe(DARK_GREY)
     applyTheme({ ...old, livelyAccents: { light: '#7B2CFF' } })
     expect(css('--krill-accent')).toBe('#7B2CFF')
     expect(css('--block-accent')).toBe('#7B2CFF')
@@ -100,6 +102,16 @@ describe('Lively colours', () => {
     applyTheme({ ...old, look: 'classic' })
     expect(css('--krill-accent')).toBe('#654321')
     expect(css('--block-accent')).toBe('')
+  })
+
+  it('show dark grey where black was picked before it went', async () => {
+    const { DARK_GREY, accentOf, PRESETS } = await import('./theme')
+    const accents = { dark: '#00E5A0', light: '#111111' } // Classic's Ink
+    expect(accentOf({ mode: 'light', accents }, 'light')).toBe(DARK_GREY)
+    expect(accentOf({ mode: 'light', accents }, 'dark')).toBe('#00E5A0')
+    const livelyAccents = { dark: '#0f0f10' }
+    expect(accentOf({ mode: 'dark', look: 'lively', accents, livelyAccents }, 'dark')).toBe(DARK_GREY)
+    expect(PRESETS.map((p) => p.hex)).not.toContain('#111111')
   })
 
   it('takes no other blocks than its own', async () => {

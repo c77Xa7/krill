@@ -1,13 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 
-import { listTerms, type Term, type TermKind } from '@/features/radio/api'
+import type { TermKind } from '@/features/radio/api'
+import { useTerms } from '@/features/radio/terms'
 import { TagInput } from '@/features/tags/tag-input'
-
-/** The shared genre, mood and style lists. Genres include the music library's own. */
-export function useTerms(kind: TermKind) {
-  return useQuery({ queryKey: ['vocab', kind], queryFn: () => listTerms(kind), staleTime: 60_000 })
-}
 
 export function FormRow({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -21,11 +16,8 @@ export function FormRow({ label, children, hint }: { label: string; children: Re
   )
 }
 
-/** What has a term: tracks, stations and mixes together. */
-export const inUse = (t: Term) => t.tracks + t.stations + t.mixes
-
-/** A term's text box: the one the tag editors use, suggesting from the shared list. Of the genres
- * those something uses come first, then the rest of the list chosen in Settings. */
+/** A term's text box: the one the tag editors use, which knows the genres itself. Moods and styles
+ * are suggested from the shared list. */
 function TermBox({
   kind,
   label,
@@ -40,11 +32,7 @@ function TermBox({
   placeholder?: string
 }) {
   const id = useId()
-  const terms = useTerms(kind)
-  const all = terms.data ?? []
-  const names = (
-    kind === 'genre' ? [...all.filter(inUse), ...all.filter((t) => t.listed && !inUse(t))] : all
-  ).map((t) => t.name)
+  const terms = useTerms(kind, kind !== 'genre')
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-[13px] font-medium">
@@ -55,7 +43,7 @@ function TermBox({
         field={kind}
         value={value}
         onValue={onValue}
-        suggestions={names}
+        suggestions={kind === 'genre' ? undefined : (terms.data ?? []).map((t) => t.name)}
         placeholder={placeholder}
       />
     </div>

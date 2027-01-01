@@ -2360,7 +2360,7 @@
       "get": {
         "tags": ["tags"],
         "summary": "Suggest Values",
-        "description": "Values a tag field already has on present tracks that start with `prefix` (without\ncase), most used first: the tag editors' suggestions. Spellings that differ only in case\ncount as one value, shown as its most common spelling. Genres go on with those of the genre\nlist the user chose.",
+        "description": "Values a tag field already has on present tracks that start with `prefix` (without\ncase), most used first: the tag editors' suggestions. Spellings that differ only in case\ncount as one value, shown as its most common spelling.",
         "operationId": "suggest_values",
         "security": [
           {

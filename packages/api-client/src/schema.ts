@@ -932,8 +932,7 @@ export interface paths {
      * Suggest Values
      * @description Values a tag field already has on present tracks that start with `prefix` (without
      *     case), most used first: the tag editors' suggestions. Spellings that differ only in case
-     *     count as one value, shown as its most common spelling. Genres go on with those of the genre
-     *     list the user chose.
+     *     count as one value, shown as its most common spelling.
      */
     get: operations["suggest_values"];
     put?: never;

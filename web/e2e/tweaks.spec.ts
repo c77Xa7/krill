@@ -802,8 +802,7 @@ for (const mode of ['dark', 'light'] as const)
     const style = page.getByRole('radiogroup', { name: 'Style' })
     const around = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
     const root = page.locator('html')
-    // The saved mode has arrived: until then the page is dark.
-    await expect.poll(() => root.evaluate((e) => e.classList.contains('dark'))).toBe(mode === 'dark')
+    await page.waitForLoadState('networkidle') // the saved theme is in
     const plainAround = await around()
     await style.getByRole('radio', { name: 'Lively' }).click()
     await expect(root).toHaveAttribute('data-look', 'lively')
@@ -821,21 +820,21 @@ for (const mode of ['dark', 'light'] as const)
       await expect.poll(colours).not.toBe(before)
     }
     expect(await around()).toBe(plainAround) // the space around the panels is never coloured
-    // Black is the accent until another is picked; a press on Lively keeps the one picked.
+    // Dark grey is the accent until another is picked; a press on Lively keeps the one picked.
     const accents = page.getByRole('radiogroup', {
       name: `${mode === 'dark' ? 'Dark' : 'Light'} mode accent`,
     })
     const blockAccent = () => root.evaluate((e) => e.style.getPropertyValue('--block-accent'))
-    await expect(accents.getByRole('radio', { name: 'Black' })).toBeChecked()
-    expect(await blockAccent()).toBe('')
+    await expect(accents.getByRole('radio', { name: 'Dark Grey' })).toBeChecked()
+    expect(await blockAccent()).toBe('#4F4F55')
     await accents.getByRole('radio', { name: 'Ultra Violet' }).click()
     await expect.poll(blockAccent).toBe('#7B2CFF')
     await style.getByRole('radio', { name: 'Lively' }).click()
     expect(await blockAccent()).toBe('#7B2CFF')
     await page.waitForTimeout(300)
     expect(await axe(page)).toEqual([])
-    await accents.getByRole('radio', { name: 'Black' }).click()
-    await expect.poll(blockAccent).toBe('')
+    await accents.getByRole('radio', { name: 'Dark Grey' }).click()
+    await expect.poll(blockAccent).toBe('#4F4F55')
     const plain = await back('main.grid-bg')
     await page.getByRole('checkbox', { name: 'Colour the main panel too' }).check()
     await expect.poll(() => back('main.grid-bg')).not.toBe(plain)
@@ -874,7 +873,7 @@ for (const mode of ['dark', 'light'] as const)
             player
               .getByRole('button', { name, exact: true })
               .evaluate((e) => getComputedStyle(e).backgroundColor)
-          expect(await fill('Play')).toBe('rgb(15, 15, 16)')
+          expect(await fill('Play')).toBe('rgb(79, 79, 85)')
           for (const name of ['Shuffle', 'Previous', 'Next', 'Repeat off', 'Mute'])
             expect(await fill(name), name).toBe('rgba(0, 0, 0, 0)')
         }
@@ -1041,7 +1040,7 @@ test('the genre rule goes by the user’s own list or MusicBrainz’s', async ({
     await expect.poll(() => terms.getByRole('listitem').count()).toBeGreaterThan(2000)
     const search = page.getByRole('searchbox', { name: 'Search genres' })
     await search.fill('goa tr')
-    await expect(terms.getByRole('listitem')).toHaveText(['goa trance'])
+    await expect(terms.getByRole('listitem')).toHaveText(['Goa Trance'])
     await search.fill('no such genre')
     await expect(page.getByText('No genre matches.')).toBeVisible()
     await search.fill('')
@@ -1060,11 +1059,16 @@ test('the genre rule goes by the user’s own list or MusicBrainz’s', async ({
     await page.getByRole('button', { name: 'Enter a stream address instead' }).click()
     const suggestions = page.getByRole('listbox', { name: 'Suggestions' })
     await page.getByRole('combobox', { name: 'Genres' }).fill('goa tr')
-    await expect(suggestions.getByRole('option')).toHaveText(['goa trance'])
+    await expect(suggestions.getByRole('option')).toHaveText(['Goa Trance'])
     const first = await request.post('/api/tracks/query', { data: { limit: 1 }, headers: auth })
     await page.goto(`/tracks/${(await first.json()).items[0].id}`)
-    await page.getByRole('combobox', { name: 'Genre' }).fill('goa tr')
-    await expect(suggestions.getByRole('option')).toHaveText(['goa trance'])
+    const genre = page.getByRole('combobox', { name: 'Genre' })
+    await genre.fill('oa tran') // anywhere in the name
+    await expect(suggestions.getByRole('option')).toHaveText(['Goa Trance'])
+    await genre.fill('') // the list itself
+    await expect(suggestions.getByRole('option')).toHaveCount(200)
+    await genre.fill('krillcor') // in the user's own list only
+    await expect(suggestions).toHaveCount(0)
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Library', exact: true }).click()
     await page.getByRole('heading', { name: 'Genres, Moods and Styles' }).click()

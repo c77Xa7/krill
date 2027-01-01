@@ -7,14 +7,17 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 ## [Unreleased]
 
 ### Changed
-- Genre boxes suggest from the genre list you chose, your own or MusicBrainz's, after the genres you already use. Before,
-  they only knew genres already in use, so a new library had no suggestions.
+- Every genre box (tags, stations, mixes) suggests from the genre list you chose, your own or MusicBrainz's, and from
+  nothing else. It opens on a click, and finds what you type anywhere in a name. Before, it only knew genres already in
+  use, so a new library had no suggestions.
 - Settings → Library → Genres, Moods and Styles shows all of MusicBrainz's genres when that is your list, and has a
   search.
+- MusicBrainz's genres have a capital on each word ("Deep House", "UK Garage"). A genre already on your tracks keeps the
+  spelling it has there.
 - On phones the current tab is a filled circle. There and in every tab bar and switch, the highlight stretches to what
   you choose and bounces as it lands.
-- In the Lively style with a black accent, the shadows on black are a darker shade of the tab bar's colour instead of
-  grey.
+- Dark grey takes the place of black as an accent, in Lively and for light mode in Classic, and every shadow is black
+  again. Where you had picked black, you now see dark grey.
 
 ### Fixed
 - Minimising Now Playing on a phone no longer shows that view's colour in the player bar for a moment.

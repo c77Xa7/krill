@@ -12,6 +12,7 @@ from PIL import Image
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.library import musicbrainz
 from app.library.audio_hash import audio_hash
 from app.library.models import Track
 from app.library.reader import read_file
@@ -184,40 +185,31 @@ async def test_genre_list_includes_music_genres(
         assert names[g.casefold()]["id"] is None  # not in the list until a station or mix uses it
 
 
-async def test_the_chosen_genre_list_is_shown_and_suggested_in_full(authed: AsyncClient) -> None:
-    async def suggest(prefix: str, field: str = "genre") -> list[str]:
-        r = await authed.get("/api/tags/suggest", params={"field": field, "prefix": prefix})
-        assert r.status_code == 200
-        return r.json()
+def test_musicbrainz_genres_have_capitals() -> None:
+    genres = vocab.musicbrainz_genres()
+    assert all(k == vocab.key(name) for k, name in genres.items())  # still the same genres
+    for name in ("Drum And Bass", "Lo-Fi Hip Hop", "R&B", "UK Garage", "Hi-NRG", "2-Step", "C86",
+                 "Children's Music", "Rock Steady", "Forró Universitário"):  # fmt: skip
+        assert genres.get(vocab.key(name), name) == name
+        assert vocab.capitals(name.lower()) == name
+    # What Find tags writes is spelt the same, unless the library has the genre already.
+    assert musicbrainz.spelt("uk garage", {}) == "UK Garage"
+    assert musicbrainz.spelt("uk garage", {"uk garage": "Uk garage"}) == "Uk garage"
 
-    async def names() -> set[str]:
-        return {t["name"] for t in (await authed.get("/api/vocab?kind=genre")).json()}
 
-    # No music at all. The user's own list, until they choose: what nothing uses is suggested too.
-    assert await suggest("") == [] and await names() == set()
+async def test_the_chosen_genre_list_is_shown_in_full(authed: AsyncClient) -> None:
+    async def listed() -> dict[str, bool]:
+        return {t["name"]: t["listed"] for t in (await authed.get("/api/vocab?kind=genre")).json()}
+
+    # No music at all. The user's own list, until they choose.
+    assert await listed() == {}
     assert (await authed.post("/api/vocab", json={"kind": "genre", "name": "Goa Krill"})).is_success
-    assert await suggest("goa") == ["Goa Krill"]
+    assert await listed() == {"Goa Krill": True}
 
     await authed.put("/api/me/settings/ui.genre_list", json={"value": "musicbrainz"})
-    assert await suggest("GOA") == ["goa trance"]
-    assert len(await suggest("a")) == 10
-    assert await suggest("goa", "album") == []
-    assert len(await names()) == 2233 + 1  # and the user's own, which the web app leaves out
-
-
-async def test_genre_suggestions_start_with_the_librarys_own(
-    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
-) -> None:
-    t = await db.get(Track, next(iter(scanned.values())).id, populate_existing=True)
-    assert t is not None
-    t.tags = {**t.tags, "genre": ["Goa  Trance", "Goatcore"]}
-    await db.commit()
-    await authed.put("/api/me/settings/ui.genre_list", json={"value": "musicbrainz"})
-    r = await authed.get("/api/tags/suggest", params={"field": "genre", "prefix": "goa"})
-    assert sorted(r.json()) == [
-        "Goa  Trance",
-        "Goatcore",
-    ]  # MusicBrainz's "goa trance" is the same genre
+    out = await listed()
+    assert out["Goa Trance"] and not out["Goa Krill"]
+    assert len(out) == 2233 + 1
 
 
 async def test_mix_and_station_genres_follow_the_librarys_spelling(

@@ -16,7 +16,7 @@ import {
   type Term,
   type TermKind,
 } from '@/features/radio/api'
-import { inUse, useTerms } from '@/features/radio/fields'
+import { inUse, useTerms } from '@/features/radio/terms'
 import { Section } from '@/features/settings/section'
 import { useUserSettings } from '@/features/tracks/columns'
 import { putUserSetting } from '@/lib/user-settings'
@@ -98,10 +98,10 @@ export function VocabSection() {
           />
           <p className="text-[13px] text-muted-foreground">
             {list === 'own' ? (
-              'Genre boxes suggest from the list you keep here. Issue Flags marks albums with a genre that is not in it.'
+              'Genre boxes suggest the genres in this list. Issue Flags marks albums with a genre that is not in it. “Rebuild from library” adds every genre on your tracks.'
             ) : (
               <>
-                Genre boxes suggest your library’s genres, then{' '}
+                Genre boxes suggest{' '}
                 <a
                   href="https://musicbrainz.org/genres"
                   target="_blank"

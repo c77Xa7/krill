@@ -12,7 +12,7 @@ import { Section } from '@/features/settings/section'
 import { ModeSwitch } from '@/features/shell/mode-switch'
 import { motionStore, type Motion } from '@/lib/motion'
 import {
-  LIVELY_BLACK,
+  DARK_GREY,
   PRESETS,
   accentForeground,
   accentOf,
@@ -34,7 +34,7 @@ export function AppearanceSection() {
   return (
     <Section
       title="Theme"
-      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour: press it again for new colours. Its accent is black until you pick another. Your choice follows you to every device you sign in on."
+      description="Pick a mode, a style and an accent for each mode. Lively has bolder lines and shadows and big blocks of colour: press it again for new colours. Its accent is dark grey until you pick another. Your choice follows you to every device you sign in on."
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-56">
@@ -168,7 +168,7 @@ function AccentPicker({ mode }: { mode: ResolvedMode }) {
   const own = PRESETS.filter((p) => !p.modes || p.modes.includes(mode))
   const presets =
     theme.look === 'lively'
-      ? [{ name: 'Black', hex: LIVELY_BLACK }, ...own.filter((p) => p.name !== 'Ink')]
+      ? [{ name: 'Dark Grey', hex: DARK_GREY }, ...own.filter((p) => p.hex !== DARK_GREY)]
       : own
   const isPreset = presets.some((p) => p.hex.toLowerCase() === current.toLowerCase())
   // Presets are the design's own colours; only custom colours get the contrast check (DESIGN.md 1.3).

@@ -28,6 +28,7 @@ from app.db import get_sessionmaker
 from app.jobs.context import JobContext, JobFailed
 from app.library import cover, plans, writer
 from app.library.models import Album, Track
+from app.radio import vocab
 
 API = "https://musicbrainz.org/ws/2"
 COVER_ART = "https://coverartarchive.org"
@@ -227,8 +228,8 @@ async def genre_spellings(db: AsyncSession) -> dict[str, str]:
 
 
 def spelt(genre: str, library: dict[str, str]) -> str:
-    """MusicBrainz writes genres in lower case: as the library has it, else "Deep House"."""
-    return library.get(genre.casefold()) or re.sub(r"\b[a-z]", lambda m: m[0].upper(), genre)
+    """As the library has it, else "Deep House"."""
+    return library.get(genre.casefold()) or vocab.capitals(genre)
 
 
 def suggested_tags(release: dict[str, Any]) -> dict[tuple[int, int], dict[str, list[str]]]:

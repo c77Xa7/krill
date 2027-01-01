@@ -632,20 +632,6 @@ body:has(> [data-radix-popper-content-wrapper] > [data-phone-sheet][data-state='
   }
 }
 
-/* A black accent: what it fills has a shadow that can be told from it, in Lively the phone's tabs'
-   colour (the fifth block) darkened. */
-html[data-black-accent]
-  :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
-  --shadow: #575757;
-  --shadow-hard: 4px 4px 0 var(--shadow);
-  --shadow-hard-sm: 2px 2px 0 var(--shadow);
-}
-html[data-black-accent][data-look='lively']
-  :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
-  --shadow: color-mix(in oklab, var(--block-5), black 45%);
-  --shadow-hard: 5px 5px 0 var(--shadow);
-}
-
 /* Phones: room to scroll the last items clear of the selection card (PhoneSelectionBar). */
 @media (width < 64rem) {
   main:has([data-page]:not([hidden]) [data-selection-bar]) {
@@ -846,10 +832,10 @@ html[data-growing]::view-transition-new(item) {
   --accent-foreground: var(--fg);
   --destructive: var(--danger);
   --ring: var(--ink);
-  /* Black, or the accent chosen for Lively (lib/theme.ts). It fills things; icons stay black, which
-     can be seen on every block. */
-  --krill-accent: var(--block-accent, var(--ink));
-  --krill-accent-fg: var(--block-accent-fg, #ffffff);
+  /* The accent chosen for Lively (lib/theme.ts). It fills things; icons stay black, which can be seen
+     on every block. */
+  --krill-accent: var(--block-accent);
+  --krill-accent-fg: var(--block-accent-fg);
   background-color: var(--surface);
   color: var(--fg);
   & .text-primary {
