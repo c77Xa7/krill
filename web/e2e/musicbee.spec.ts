@@ -1,4 +1,4 @@
-import { axe, expect, test } from './fixtures'
+import { axe, expect, openSection, test } from './fixtures'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -44,6 +44,7 @@ test('import a MusicBee library file through the wizard', async ({ signedIn: pag
 
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await openSection(page, 'Import from MusicBee')
   await page.getByRole('link', { name: 'Start a MusicBee import' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Import from MusicBee')
   await page.getByLabel('Library file (.xml)').setInputFiles({

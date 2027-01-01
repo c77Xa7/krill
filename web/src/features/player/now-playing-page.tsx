@@ -10,6 +10,7 @@ import { LyricsPanel } from '@/features/player/lyrics-panel'
 import { CastButton } from '@/features/player/cast-button'
 import { Controls, SeekBar, SourceBadge } from '@/features/player/player-bar'
 import { QueuePanel } from '@/features/player/queue-panel'
+import { SleepButton } from '@/features/player/sleep-button'
 import { current } from '@/features/player/queue'
 import { MoreMenu, trackActions } from '@/features/shell/item-actions'
 import { PageHeader } from '@/features/browse/parts'
@@ -56,6 +57,7 @@ export function NowPlayingPage() {
           <Controls size="lg" />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <CastButton />
+            <SleepButton />
             <SourceBadge />
             {t && (
               <MoreMenu

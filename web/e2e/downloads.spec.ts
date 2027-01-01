@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { axe, expect, openView, test } from './fixtures'
+import { axe, expect, openSection, openView, test } from './fixtures'
 
 type Album = { id: number; title: string; track_count: number }
 /** What the test cannot go on without. */
@@ -203,6 +203,7 @@ test.describe('the Android app', () => {
     // Updates come from Google Play alone (decision 216).
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Version History' }).click()
+    await openSection(page, 'Updates')
     const history = page.getByRole('dialog', { name: 'Version History' })
     await expect(history.getByRole('button', { name: 'Check on Google Play' })).toBeVisible()
     await expect(history.getByRole('button', { name: 'Check for updates' })).toHaveCount(0)

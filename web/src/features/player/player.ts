@@ -48,6 +48,7 @@ export interface SavedPlayer {
   muted: boolean
   replayGain: ReplayGainSettings
   equalizer?: EqSettings
+  stopAfter?: boolean
 }
 
 export interface PlayerState {
@@ -60,6 +61,8 @@ export interface PlayerState {
   muted: boolean
   replayGain: ReplayGainSettings
   equalizer: EqSettings
+  /** The sleep timer set to the end of this track (sleep.ts). */
+  stopAfter: boolean
   error: string | null
 }
 
@@ -81,6 +84,8 @@ export interface Player {
   previous(): Promise<void>
   setShuffle(on: boolean): void
   setRepeat(r: Q.Repeat): void
+  /** Stop when this track ends, with the next one ready. */
+  setStopAfter(on: boolean): void
   setVolume(v: number): void
   setMuted(m: boolean): void
   setReplayGain(s: ReplayGainSettings): void
@@ -117,6 +122,7 @@ export class QueuePlayer implements Player {
   private lastSaved = 0
   private prepared = 0
   private starts = 0
+  private savedStop: boolean
 
   private engine: Engine
   private api: PlayerApi
@@ -129,6 +135,7 @@ export class QueuePlayer implements Player {
     this.storage = storage
     this.random = random
     const saved = storage.load()
+    this.savedStop = !!saved?.stopAfter
     this.state = {
       queue: saved?.queue ?? Q.emptyQueue,
       status: 'stopped',
@@ -139,6 +146,7 @@ export class QueuePlayer implements Player {
       muted: saved?.muted ?? false,
       replayGain: saved?.replayGain ?? defaultReplayGain,
       equalizer: cleanSettings(saved?.equalizer),
+      stopAfter: false, // one set yesterday is over, unless the music still plays (attached)
       error: null,
     }
     this.state.duration = Q.current(this.state.queue)?.track.duration ?? null
@@ -159,7 +167,13 @@ export class QueuePlayer implements Player {
     if (Q.current(queue)?.key !== key) return
     this.loadedKey = key
     this.startTracking(queue)
-    this.set({ queue, position, status, duration: Q.current(queue)?.track.duration ?? null })
+    this.set({
+      queue,
+      position,
+      status,
+      duration: Q.current(queue)?.track.duration ?? null,
+      stopAfter: this.savedStop,
+    })
     void this.refreshSource(queue)
     this.prepareNext()
   }
@@ -186,6 +200,7 @@ export class QueuePlayer implements Player {
       muted: s.muted,
       replayGain: s.replayGain,
       equalizer: s.equalizer,
+      stopAfter: s.stopAfter,
     })
   }
 
@@ -261,7 +276,9 @@ export class QueuePlayer implements Player {
       case 'ended': {
         const q = Q.advance(this.state.queue)
         this.loadedKey = null
-        if (q) void this.start(q, true)
+        const sleep = this.state.stopAfter
+        if (sleep) this.set({ stopAfter: false })
+        if (q) void this.start(q, !sleep)
         else this.set({ position: 0, status: 'stopped' })
         break
       }
@@ -305,7 +322,8 @@ export class QueuePlayer implements Player {
   }
 
   private prepareNext() {
-    const items = Q.upcoming(this.state.queue, this.engine.ahead ?? 1)
+    // With nothing after it the engine stops by itself, also on a phone that put this page to sleep.
+    const items = this.state.stopAfter ? [] : Q.upcoming(this.state.queue, this.engine.ahead ?? 1)
     const turn = ++this.prepared
     if (!items.length) {
       this.engine.setNext(null)
@@ -404,7 +422,13 @@ export class QueuePlayer implements Player {
     this.leaving()
     this.loadedKey = null
     this.engine.stop()
-    this.set({ queue: Q.clear(this.state.queue), position: 0, duration: null, source: null })
+    this.set({
+      queue: Q.clear(this.state.queue),
+      position: 0,
+      duration: null,
+      source: null,
+      stopAfter: false,
+    })
   }
 
   async jumpTo(key: string) {
@@ -467,6 +491,11 @@ export class QueuePlayer implements Player {
 
   setRepeat(r: Q.Repeat) {
     this.set({ queue: Q.setRepeat(this.state.queue, r) })
+    this.prepareNext()
+  }
+
+  setStopAfter(on: boolean) {
+    this.set({ stopAfter: on })
     this.prepareNext()
   }
 

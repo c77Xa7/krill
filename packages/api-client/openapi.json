@@ -6064,6 +6064,63 @@
         }
       }
     },
+    "/api/plays/stats": {
+      "get": {
+        "tags": ["playback"],
+        "summary": "Play Stats",
+        "description": "The profile's own listening: totals and the most played tracks, albums and artists.",
+        "operationId": "play_stats",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 3660,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last so many days; all if left out",
+              "title": "Days"
+            },
+            "description": "The last so many days; all if left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayStats"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tracks/{track_id}/lyrics": {
       "get": {
         "tags": ["playback"],
@@ -15969,6 +16026,69 @@
         "required": ["id", "at", "track"],
         "title": "PlayRow"
       },
+      "PlayStats": {
+        "properties": {
+          "plays": {
+            "type": "integer",
+            "title": "Plays"
+          },
+          "tracks": {
+            "type": "integer",
+            "title": "Tracks",
+            "description": "Different tracks played"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "About how long was listened: the played tracks' lengths"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First",
+            "description": "The first play counted here"
+          },
+          "top_tracks": {
+            "items": {
+              "$ref": "#/components/schemas/TopTrack"
+            },
+            "type": "array",
+            "title": "Top Tracks"
+          },
+          "top_albums": {
+            "items": {
+              "$ref": "#/components/schemas/TopAlbum"
+            },
+            "type": "array",
+            "title": "Top Albums"
+          },
+          "top_artists": {
+            "items": {
+              "$ref": "#/components/schemas/TopArtist"
+            },
+            "type": "array",
+            "title": "Top Artists"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plays",
+          "tracks",
+          "seconds",
+          "first",
+          "top_tracks",
+          "top_albums",
+          "top_artists"
+        ],
+        "title": "PlayStats"
+      },
       "PlaylistIn": {
         "properties": {
           "name": {
@@ -19368,6 +19488,62 @@
         "type": "object",
         "required": ["token", "expires_at"],
         "title": "TokenResponse"
+      },
+      "TopAlbum": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "album_artist": {
+            "type": "string",
+            "title": "Album Artist"
+          },
+          "plays": {
+            "type": "integer",
+            "title": "Plays"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title", "album_artist", "plays"],
+        "title": "TopAlbum"
+      },
+      "TopArtist": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "plays": {
+            "type": "integer",
+            "title": "Plays"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "plays"],
+        "title": "TopArtist"
+      },
+      "TopTrack": {
+        "properties": {
+          "track": {
+            "$ref": "#/components/schemas/TrackRow"
+          },
+          "plays": {
+            "type": "integer",
+            "title": "Plays"
+          }
+        },
+        "type": "object",
+        "required": ["track", "plays"],
+        "title": "TopTrack"
       },
       "TrackDetail": {
         "properties": {

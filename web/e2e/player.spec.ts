@@ -56,6 +56,40 @@ test('play an album, control it, reorder the queue', async ({ signedIn: page, re
   await expect(page.getByRole('tabpanel', { name: 'Lyrics' })).toBeVisible()
 
   await page.screenshot({ path: 'test-results/screens/player.png' })
+
+  // The sleep timer says when it stops, and can be turned off.
+  await bar.getByRole('button', { name: 'Sleep timer' }).click()
+  await page.getByRole('menuitemradio', { name: 'In 30 minutes' }).click()
+  const sleep = bar.getByRole('button', { name: /^Sleep timer, pauses at/ })
+  await expect(sleep).toBeVisible()
+  await sleep.click()
+  await page.screenshot({ path: 'test-results/screens/sleep-timer.png' })
+  await page.getByRole('menuitemradio', { name: 'Off' }).click()
+  await expect(bar.getByRole('button', { name: 'Sleep timer', exact: true })).toBeVisible()
+
+  // The play is in the history, and counts in its totals. From there it plays again.
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('link', { name: 'Play History' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play History')
+  await expect(page.getByRole('region', { name: 'Top Albums' })).toContainText(album.title)
+  const recent = page.getByRole('region', { name: 'Recently Played' })
+  await expect(recent.getByRole('listitem').first()).toBeVisible()
+  await page.getByRole('radio', { name: '7 days' }).click()
+  await expect(page.getByRole('region', { name: 'Totals' })).toContainText('Plays')
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(400) // highlights have slid into place
+    expect(await axe(page)).toEqual([])
+    await page.screenshot({ path: `test-results/screens/play-history-${width}.png` })
+  }
+  await recent
+    .getByRole('button', { name: /^Play / })
+    .first()
+    .click()
+  await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
 test('now playing view', async ({ signedIn: page }) => {

@@ -1,4 +1,4 @@
-import { axe, expect, openView, test } from './fixtures'
+import { axe, expect, openSection, openView, test } from './fixtures'
 
 // Library redesign: Albums first, one header row, icon-only filter and sort, art size slider,
 // field placement, album in the Info panel, collapsible sidebar, settings as dialogs.
@@ -138,6 +138,7 @@ test('header menu, hidden details panel and settings as dialogs', async ({ signe
   }
 
   await page.getByRole('button', { name: /^Appearance/ }).click()
+  await openSection(page, 'Theme')
   await expect(
     page.getByRole('dialog', { name: 'Appearance' }).getByRole('radiogroup', { name: 'Colour mode' }),
   ).toBeVisible()
@@ -148,6 +149,7 @@ test('header menu, hidden details panel and settings as dialogs', async ({ signe
     .click()
   await expect(page.getByRole('dialog', { name: 'Appearance' })).toBeHidden()
   await page.getByRole('button', { name: 'File Management', exact: true }).click()
+  await openSection(page, 'Organising and Suggestions')
   await page.getByRole('button', { name: 'Field names' }).click()
   const names = page.getByRole('dialog', { name: 'Field Names' })
   await expect(names.getByRole('rowheader', { name: '{albumartist}' })).toBeVisible()

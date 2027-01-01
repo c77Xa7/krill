@@ -196,10 +196,20 @@ export function TracksPage() {
   )
 }
 
-export function SortMenu({ sort, onChange }: { sort: SortKey[]; onChange: (s: SortKey[]) => void }) {
+export function SortMenu({
+  sort,
+  onChange,
+  random = false,
+}: {
+  sort: SortKey[]
+  onChange: (s: SortKey[]) => void
+  /** Offer a random order, which the server makes anew every day (smart playlists). */
+  random?: boolean
+}) {
   const first = sort[0]
+  const shuffled = first?.field === 'random'
   const label = first
-    ? `${columnLabel(first.field)}${sort.length > 1 ? ` +${sort.length - 1}` : ''}`
+    ? `${shuffled ? 'Random' : columnLabel(first.field)}${sort.length > 1 ? ` +${sort.length - 1}` : ''}`
     : 'Artist'
   return (
     <ViewControl
@@ -221,6 +231,7 @@ export function SortMenu({ sort, onChange }: { sort: SortKey[]; onChange: (s: So
               }
             >
               <DropdownMenuRadioItem value="">Artist, album, track (default)</DropdownMenuRadioItem>
+              {random && <DropdownMenuRadioItem value="random">Random, new every day</DropdownMenuRadioItem>}
               {SORTABLE.map((id) => (
                 <DropdownMenuRadioItem key={id} value={id}>
                   {columnLabel(id)}
@@ -229,7 +240,7 @@ export function SortMenu({ sort, onChange }: { sort: SortKey[]; onChange: (s: So
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={!first}
+              disabled={!first || shuffled}
               onSelect={() => onChange(sort.map((s, i) => (i === 0 ? { ...s, desc: !s.desc } : s)))}
             >
               {first?.desc ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}

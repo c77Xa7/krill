@@ -1,4 +1,4 @@
-import { axe, expect, openView, test, USERNAME } from './fixtures'
+import { axe, expect, openSection, openView, test, USERNAME } from './fixtures'
 
 // The December batch: split artist from title, genre list rebuild, issue icons, background grid,
 // the text cursor, and on phones the Tracks table, swipe down on now playing and the tab bar.
@@ -107,6 +107,7 @@ test('settings: genre rebuild asks first, issue rules and the background grid', 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Appearance' }).click()
+  await openSection(page, 'Theme')
   const grid = page.getByRole('switch', { name: 'Show background pattern' })
   await grid.click() // the setting lands a tick later, so not .check()
   await expect(grid).toBeChecked()
@@ -267,6 +268,7 @@ test.describe('phone', () => {
   test('the background grid stays put, and colours are picked in a sheet', async ({ signedIn: page }) => {
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
+    await openSection(page, 'Theme')
     const grid = page.getByRole('switch', { name: 'Show background pattern' })
     await grid.click()
     await expect(grid).toBeChecked()
@@ -289,6 +291,7 @@ test.describe('phone', () => {
     await page.screenshot({ path: 'test-results/screens/mobile-grid.png' })
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
+    await openSection(page, 'Theme')
     await grid.click()
     await expect(grid).not.toBeChecked()
   })
@@ -799,6 +802,7 @@ for (const mode of ['dark', 'light'] as const)
     await setMode(mode)
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
+    await openSection(page, 'Theme')
     const style = page.getByRole('radiogroup', { name: 'Style' })
     const around = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
     const root = page.locator('html')
@@ -923,6 +927,7 @@ for (const mode of ['dark', 'light'] as const)
     await page.setViewportSize({ width: 1280, height: 844 })
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
+    await openSection(page, 'Theme')
     await page.getByRole('checkbox', { name: 'Colour the main panel too' }).uncheck()
     await expect.poll(() => back('main.grid-bg')).toBe(plain)
     await page.keyboard.press('Escape')
@@ -937,6 +942,7 @@ for (const mode of ['dark', 'light'] as const)
     await page.screenshot({ path: `test-results/screens/lively-${mode}-plain-tracks.png` })
     await page.goto('/settings')
     await page.getByRole('button', { name: 'Appearance' }).click()
+    await openSection(page, 'Theme')
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && r.url().endsWith('/ui.theme') && r.ok(),
     )

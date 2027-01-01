@@ -11,6 +11,7 @@ const SCREENS = [
   ['mixes', '/mixes', 'Mixes'],
   ['new-releases', '/new-releases', 'New Releases'],
   ['history', '/history', 'History'],
+  ['play-history', '/play-history', 'Play History'],
   ['health', '/health', 'Health'],
   ['jobs', '/jobs', 'Jobs'],
   ['settings', '/settings', 'Settings'],

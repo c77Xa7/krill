@@ -42,6 +42,11 @@ const PAGES: { label: string; to: string; keywords?: string; needs?: () => boole
   { label: 'Settings', to: '/settings', keywords: 'preferences options' },
   { label: 'Assistant', to: '/assistant', keywords: 'ai chat ask help' },
   { label: 'Now Playing', to: '/now-playing', keywords: 'player queue' },
+  {
+    label: 'Play History',
+    to: '/play-history',
+    keywords: 'recently played statistics stats most played top listening',
+  },
   { label: 'Health', to: '/health', keywords: 'issues problems missing tags duplicates', needs: mayEdit },
   { label: 'Tidy Values', to: '/tidy', keywords: 'merge spellings clean genres', needs: mayEdit },
   { label: 'History', to: '/history', keywords: 'undo changes log plans review failed', needs: mayEdit },

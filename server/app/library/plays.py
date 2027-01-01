@@ -13,7 +13,7 @@ file on its own.
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import settings_service
@@ -21,7 +21,7 @@ from app.db import get_sessionmaker
 from app.jobs import queue
 from app.jobs.context import JobContext
 from app.library import personal, writer
-from app.library.models import PersonalMetadata, PlayEvent, Track
+from app.library.models import Album, Artist, PersonalMetadata, PlayEvent, Track, TrackArtist
 from app.models import Job
 
 PLAY_FRACTION = 0.5
@@ -173,8 +173,72 @@ async def recent(
         .limit(limit)
     )
     if before is not None:
-        q = q.where(PlayEvent.id < before)
+        # By time, not ID: plays made offline arrive later than they happened.
+        last = select(PlayEvent.at, PlayEvent.id).where(
+            PlayEvent.id == before, PlayEvent.user_id == user_id
+        )
+        q = q.where(tuple_(PlayEvent.at, PlayEvent.id) < last.scalar_subquery())
     return [(e, t) for e, t in (await db.execute(q)).all()]
+
+
+TOP = 10
+
+
+async def stats(db: AsyncSession, user_id: int, since: datetime | None) -> dict[str, Any]:
+    """What one profile played since then (or ever): totals, and its most played."""
+    mine = [PlayEvent.user_id == user_id, PlayEvent.kind == "play"]
+    if since is not None:
+        mine.append(PlayEvent.at >= since)
+    # A play is reported once it counts, halfway: the track's length is nearer to what was heard.
+    heard = func.coalesce(Track.duration, PlayEvent.played_seconds)
+    n = func.count().label("plays")
+    total = (
+        await db.execute(
+            select(
+                n,
+                func.count(PlayEvent.track_id.distinct()),
+                func.coalesce(func.sum(heard), 0.0),
+                func.min(PlayEvent.at),
+            )
+            .join(Track, Track.id == PlayEvent.track_id)
+            .where(*mine)
+        )
+    ).one()
+    tracks = await db.execute(
+        select(Track, n)
+        .join(PlayEvent, PlayEvent.track_id == Track.id)
+        .where(*mine)
+        .group_by(Track.id)
+        .order_by(n.desc(), func.max(PlayEvent.at).desc(), Track.id)
+        .limit(TOP)
+    )
+    albums = await db.execute(
+        select(Album.id, Album.title, Album.album_artist, n)
+        .join(Track, Track.album_id == Album.id)
+        .join(PlayEvent, PlayEvent.track_id == Track.id)
+        .where(*mine)
+        .group_by(Album.id)
+        .order_by(n.desc(), func.max(PlayEvent.at).desc(), Album.id)
+        .limit(TOP)
+    )
+    artists = await db.execute(
+        select(Artist.id, Artist.name, n)
+        .join(TrackArtist, TrackArtist.artist_id == Artist.id)
+        .join(PlayEvent, PlayEvent.track_id == TrackArtist.track_id)
+        .where(*mine)
+        .group_by(Artist.id)
+        .order_by(n.desc(), func.max(PlayEvent.at).desc(), Artist.id)
+        .limit(TOP)
+    )
+    return {
+        "plays": total[0],
+        "tracks": total[1],
+        "seconds": total[2],
+        "first": total[3],
+        "top_tracks": list(tracks.all()),
+        "top_albums": list(albums.all()),
+        "top_artists": list(artists.all()),
+    }
 
 
 async def count(db: AsyncSession, user_id: int) -> int:

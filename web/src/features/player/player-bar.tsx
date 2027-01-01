@@ -24,6 +24,7 @@ import { player, usePlayer } from '@/features/player'
 import { CastButton } from '@/features/player/cast-button'
 import { current, type Repeat as RepeatMode } from '@/features/player/queue'
 import { shortSource } from '@/features/player/rules'
+import { SleepButton } from '@/features/player/sleep-button'
 import { RadioBar } from '@/features/radio/radio-bar'
 import { useRadio } from '@/features/radio/radio-player'
 import { usePlayerAccent } from '@/features/settings/player-accent'
@@ -326,6 +327,7 @@ export function PlayerBar() {
       <div data-round="" className="hidden items-center gap-3 md:flex">
         <SourceBadge />
         <CastButton />
+        <SleepButton />
         <EqualizerButton />
         <VolumeControl />
       </div>

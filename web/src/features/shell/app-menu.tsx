@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AudioLines,
   Bot,
   Combine,
   Download,
@@ -128,6 +129,12 @@ export function AppMenu({
             <LinkTile to="/downloads" Icon={Download} label="Downloads" onGo={() => setOpen(false)} />
             {edits && <RescanButton onStart={() => setOpen(false)} />}
             {deletes && <EmptyTrashButton open={open} onDone={() => setOpen(false)} />}
+            {/* Across the grid: a seventh tile would stand alone. */}
+            <Button variant="outline" className="col-span-full h-12 text-[13px]" asChild>
+              <Link to="/play-history" onClick={() => setOpen(false)}>
+                <AudioLines aria-hidden="true" /> Play History
+              </Link>
+            </Button>
           </div>
         )}
         <div data-menu-foot="" className="grid grid-cols-2 gap-2">

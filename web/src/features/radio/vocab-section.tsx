@@ -73,7 +73,6 @@ export function VocabSection() {
   const [list, setList] = useGenreList()
   return (
     <Section
-      folded
       title="Genres, Moods and Styles"
       description="Shared by radio stations and mixes. Genres are your music files’ own, in the spelling most tracks use, plus any you add. Renaming changes it everywhere: stations, mixes and the files, where only that value changes."
     >

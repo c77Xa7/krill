@@ -10,8 +10,17 @@ import { cn } from '@/lib/utils'
 
 export { LIBRARY_TABS } from '@/features/settings/library-tabs'
 
-// Settings and the pages it opens: the only places a title sits beside krill.
-const SETTINGS_AREA = ['/settings', '/health', '/tidy', '/jobs', '/history', '/downloads', '/import']
+// Settings, the pages it opens and Play History: the only places a title sits beside krill.
+const SETTINGS_AREA = [
+  '/settings',
+  '/health',
+  '/tidy',
+  '/jobs',
+  '/history',
+  '/play-history',
+  '/downloads',
+  '/import',
+]
 
 /** The krill wordmark (back to the library), then, in Settings and the pages it opens, a dot and
  * the page's title: "krill · Settings". Everywhere else the title is for screen readers only.

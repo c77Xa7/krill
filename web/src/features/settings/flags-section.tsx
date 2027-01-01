@@ -29,7 +29,6 @@ export function FlagsSection() {
     })
   return (
     <Section
-      folded
       title="Issue Flags"
       description="An album that breaks any rule ticked here says so on its page, and gets a warning icon on its cover when Issue icon is on in Grid options. The Health page has the fixes."
     >

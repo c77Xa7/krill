@@ -137,6 +137,8 @@ export interface KrillPlayerPlugin {
   setVolume(options: { volume: number }): Promise<void>
   /** Kept on the phone, so it also applies to what Android Auto plays (M14). Null is off. */
   setEqualizer(options: { curve: { preamp: number; gains: number[] } | null }): Promise<void>
+  /** The sleep timer: pause at this time (ms since 1970), whatever plays. Null is off. */
+  setSleep(options: { at: number | null }): Promise<void>
   getState(): Promise<NativeState>
   getNetwork(): Promise<NativeNetwork>
   download(options: {

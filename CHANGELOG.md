@@ -6,7 +6,16 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+### Added
+- A sleep timer, the moon in the player: music pauses after 15 to 90 minutes or when the track ends, and radio stops
+  after the time you choose. On Android it also works with the screen off.
+- Play History, in the menu (☰): every play, newest first, and your top tracks, albums and artists of the last 7 days,
+  30 days, year or all time.
+- Smart playlists can be in random order, which is new every day. With a limit, that is a daily pick from your library.
+
 ### Changed
+- Every section in Settings is folded behind its heading, as Genres, Moods and Styles was. Press one to open it. A
+  section that is alone in its dialog is open from the start.
 - Every genre box (tags, stations, mixes) suggests from the genre list you chose, your own or MusicBrainz's, and from
   nothing else. It opens on a click, and finds what you type anywhere in a name. Before, it only knew genres already in
   use, so a new library had no suggestions.

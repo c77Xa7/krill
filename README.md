@@ -83,7 +83,9 @@ one library that you can listen to anywhere, and put right when it's a mess.
 | **Convert** | FLAC to MP3 and more, for one album or everything |
 | **Ratings and plays** | Kept in the file, the database or both |
 | **MusicBee import** | Brings your ratings, play counts and playlists across |
+| **Play history** | Every play, and your top tracks, albums and artists |
 | **Scrobble** | To Last.fm and ListenBrainz |
+| **Sleep timer** | Pauses after a while, or when the track ends |
 | **New releases** | What the artists in your library put out lately |
 | **Profiles** | One library for several people, each with their own playlists and permissions |
 | **Share links** | Let a friend play one album you may share, until a date you set. Off until you turn it on |

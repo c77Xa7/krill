@@ -32,8 +32,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 
-/** Inside a Settings group's dialog, sections render as headed parts of one page. */
-const InGroup = createContext(false)
+/** A section alone in its group's dialog starts open: there is nothing else to see. */
+const Alone = createContext(false)
 
 const ICONS: Record<string, LucideIcon> = {
   Appearance: Palette,
@@ -210,9 +210,12 @@ export function SettingsGroup({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription className="mt-1 max-w-[65ch]">{description}</DialogDescription>}
         </div>
-        <InGroup.Provider value={true}>
-          <div className="flex flex-col gap-4">{children}</div>
-        </InGroup.Provider>
+        <Alone.Provider value={sections.length === 1}>
+          {/* A link followed from inside the dialog (search) opens its section, as from outside. */}
+          <div key={visit} className="flex flex-col gap-4">
+            {children}
+          </div>
+        </Alone.Provider>
       </DialogContent>
     </Dialog>
   )
@@ -227,58 +230,43 @@ export function SettingsLinks({ children }: { children: ReactNode }) {
   )
 }
 
+/** One category of a group: its heading, which opens what is under it. Closed until it is pressed
+ * or a link leads to it. */
 export function Section({
   title,
   description,
-  folded = false,
   children,
 }: {
   title: string
   description?: ReactNode
-  /** Long ones wait behind their heading, closed until it is pressed or a link leads to them. */
-  folded?: boolean
   children: ReactNode
 }) {
   const id = useId()
-  const inGroup = useContext(InGroup)
-  const [linked] = useState(() => leadsTo(title, window.location.hash))
-  const text = description && <p className="mt-1 max-w-[65ch] text-muted-foreground">{description}</p>
+  const alone = useContext(Alone)
+  const [open] = useState(() => alone || leadsTo(title, window.location.hash))
   return (
     <section
       id={slug(title)}
       aria-labelledby={id}
-      className={
-        inGroup
-          ? // Each section on a background of its own, so neighbours read as separate things.
-            'flex scroll-mt-4 flex-col gap-4 rounded-xl border-2 border-outline/20 bg-page p-5 max-md:p-4'
-          : 'flex flex-col gap-4 border-b-2 border-outline p-6 last:border-b-0'
-      }
+      // Each section on a background of its own, so neighbours read as separate things.
+      className="scroll-mt-4 rounded-xl border-2 border-outline/20 bg-page"
     >
-      {folded ? (
-        <details open={linked} className="group/fold">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md [&::-webkit-details-marker]:hidden">
-            <h2 id={id} className="min-w-0 flex-1 text-lg font-bold">
-              {title}
-            </h2>
-            <ChevronRight
-              className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open/fold:rotate-90"
-              aria-hidden="true"
-            />
-          </summary>
-          {text}
-          <div className="mt-4 flex flex-col gap-4">{children}</div>
-        </details>
-      ) : (
-        <>
-          <div>
-            <h2 id={id} className="text-lg font-bold">
-              {title}
-            </h2>
-            {text}
-          </div>
+      <details open={open} className="group/section">
+        {/* The whole top of the card opens it. */}
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg p-5 max-md:p-4 [&::-webkit-details-marker]:hidden">
+          <h2 id={id} className="min-w-0 flex-1 text-lg font-bold">
+            {title}
+          </h2>
+          <ChevronRight
+            className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open/section:rotate-90"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="flex flex-col gap-4 px-5 pb-5 max-md:px-4 max-md:pb-4">
+          {description && <p className="-mt-1.5 max-w-[65ch] text-muted-foreground">{description}</p>}
           {children}
-        </>
-      )}
+        </div>
+      </details>
     </section>
   )
 }

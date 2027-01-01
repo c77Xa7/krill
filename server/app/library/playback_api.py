@@ -47,6 +47,34 @@ class PlayPage(BaseModel):
     items: list[PlayRow]
 
 
+class TopTrack(BaseModel):
+    track: TrackRow
+    plays: int
+
+
+class TopAlbum(BaseModel):
+    id: int
+    title: str
+    album_artist: str
+    plays: int
+
+
+class TopArtist(BaseModel):
+    id: int
+    name: str
+    plays: int
+
+
+class PlayStats(BaseModel):
+    plays: int
+    tracks: int = Field(description="Different tracks played")
+    seconds: float = Field(description="About how long was listened: the played tracks' lengths")
+    first: datetime | None = Field(description="The first play counted here")
+    top_tracks: list[TopTrack]
+    top_albums: list[TopAlbum]
+    top_artists: list[TopArtist]
+
+
 class LyricLine(BaseModel):
     time_ms: int
     text: str
@@ -92,6 +120,43 @@ async def report_play(body: PlayIn, auth: CurrentAuth, db: DbSession) -> PlayOut
     )
 
 
+async def _personal(
+    db: DbSession, user_id: int, track_ids: set[int]
+) -> dict[int, PersonalMetadata]:
+    q = select(PersonalMetadata).where(
+        PersonalMetadata.user_id == user_id, PersonalMetadata.track_id.in_(track_ids)
+    )
+    return {pm.track_id: pm for pm in (await db.execute(q)).scalars()}
+
+
+@router.get("/api/plays/stats")
+async def play_stats(
+    auth: CurrentAuth,
+    db: DbSession,
+    days: Annotated[
+        int | None, Query(ge=1, le=3660, description="The last so many days; all if left out")
+    ] = None,
+) -> PlayStats:
+    """The profile's own listening: totals and the most played tracks, albums and artists."""
+    since = datetime.now(UTC) - timedelta(days=days) if days else None
+    s = await plays.stats(db, auth[0].id, since)
+    pms = await _personal(db, auth[0].id, {t.id for t, _ in s["top_tracks"]})
+    return PlayStats(
+        plays=s["plays"],
+        tracks=s["tracks"],
+        seconds=s["seconds"],
+        first=s["first"],
+        top_tracks=[
+            TopTrack(track=track_row(t, pms.get(t.id)), plays=n) for t, n in s["top_tracks"]
+        ],
+        top_albums=[
+            TopAlbum(id=i, title=title, album_artist=artist, plays=n)
+            for i, title, artist, n in s["top_albums"]
+        ],
+        top_artists=[TopArtist(id=i, name=name, plays=n) for i, name, n in s["top_artists"]],
+    )
+
+
 @router.get("/api/plays")
 async def recent_plays(
     auth: CurrentAuth,
@@ -101,17 +166,7 @@ async def recent_plays(
 ) -> PlayPage:
     """Recently played, newest first."""
     rows = await plays.recent(db, auth[0].id, limit, before)
-    pms = {
-        pm.track_id: pm
-        for pm in (
-            await db.execute(
-                select(PersonalMetadata).where(
-                    PersonalMetadata.user_id == auth[0].id,
-                    PersonalMetadata.track_id.in_({t.id for _, t in rows}),
-                )
-            )
-        ).scalars()
-    }
+    pms = await _personal(db, auth[0].id, {t.id for _, t in rows})
     return PlayPage(
         items=[PlayRow(id=e.id, at=e.at, track=track_row(t, pms.get(t.id))) for e, t in rows]
     )

@@ -114,6 +114,7 @@ FIELDS: dict[str, tuple[Kind, Any]] = {
     "last_played": ("date", PM.last_played),
 }
 TAG_PREFIX = "tag:"
+RANDOM = "random"  # only to sort by
 TAG_NAME = re.compile(r"^[a-z0-9][a-z0-9_ .:/-]{0,63}$")
 MAX_RULES = 100
 MAX_DEPTH = 5
@@ -337,8 +338,15 @@ def search_condition(q: str) -> ColumnElement[bool] | None:
 # --- sorting and paging --------------------------------------------------------------
 
 
+def today() -> str:
+    return datetime.now(UTC).date().isoformat()
+
+
 def sort_expr(field: str) -> tuple[Kind, Any]:
     """The key a field sorts by. NULLs become a low sentinel so keyset comparisons work."""
+    if field == RANDOM:
+        # New every day (UTC) and the same all day, so pages and devices agree on the order.
+        return "text", func.md5(func.concat(Track.id, ":", today()))
     kind, col, tag = _resolve(field)
     if tag is not None:
         return "text", func.lower(func.coalesce(Track.tags[tag].op("->>")(0), ""))

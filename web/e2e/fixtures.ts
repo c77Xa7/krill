@@ -75,6 +75,11 @@ export async function searchPage(page: Page, label: string) {
   await page.getByRole('menuitem', { name: label }).click()
 }
 
+/** Opens one section of the Settings group that is open: they start closed. */
+export async function openSection(page: Page, title: string) {
+  await page.getByRole('heading', { name: title, exact: true, level: 2 }).click()
+}
+
 /** Choose the assistant's model with the model picker in Settings (#assistant-model). */
 export async function chooseModel(page: Page, name: string) {
   await page.locator('#assistant-model').click()

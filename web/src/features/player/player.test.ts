@@ -377,6 +377,23 @@ describe.each([
     expect(second.engine.loads[0]).toMatchObject({ autoplay: true, startAt: 42 })
   })
 
+  it('stops after the track for the sleep timer, with the next one ready but silent', async () => {
+    const { engine, player, flush } = setup()
+    await player.playTracks([track(1), track(2), track(3)])
+    await flush()
+    player.setStopAfter(true)
+    expect(engine.next).toBeNull() // so it stops by itself, also while this page sleeps
+    engine.emit({ type: 'ended' })
+    await flush()
+    expect(engine.loads.at(-1)).toMatchObject({ src: { trackId: 2 }, autoplay: false })
+    expect(player.getState().stopAfter).toBe(false)
+    expect(engine.next?.trackId).toBe(3) // over: the next track ends as usual
+    player.setStopAfter(true)
+    player.setStopAfter(false)
+    await flush()
+    expect(engine.next?.trackId).toBe(3)
+  })
+
   it('removing the current track moves on; volume and repeat reach the engine', async () => {
     const { engine, player, flush } = setup()
     await player.playTracks([track(1), track(2)])

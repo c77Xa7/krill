@@ -4,6 +4,7 @@ import base64
 from pathlib import Path
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -220,6 +221,35 @@ async def test_smart_playlist_updates_as_data_changes(
         await authed.post(f"/api/playlists/{pid}/tracks", json={"track_ids": [a]})
     ).status_code == 409
     bad = {"filter": {"op": "and", "rules": [{"field": "nope", "op": "eq", "value": 1}]}}
+    assert (await authed.patch(f"/api/playlists/{pid}", json={"query": bad})).status_code == 422
+
+
+async def test_random_smart_playlist_is_new_every_day(
+    authed: AsyncClient, scanned: dict[str, Track], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = {"sort": [{"field": "random"}]}
+    r = await authed.post(
+        "/api/playlists", json={"name": "Lucky", "kind": "smart", "query": query, "limit": 10}
+    )
+    assert r.status_code == 201, r.text
+    pid, orders = r.json()["id"], []
+    for day in ("2027-01-01", "2027-01-02"):
+        monkeypatch.setattr("app.library.query.today", lambda day=day: day)
+        whole = await ids_in(authed, pid)
+        assert len(set(whole)) == 10
+        # The same all day, also when it is read in pages.
+        pages = [
+            row["track"]["id"]
+            for at in range(0, 10, 3)
+            for row in (
+                await authed.get(f"/api/playlists/{pid}/tracks", params={"offset": at, "limit": 3})
+            ).json()["items"]
+        ]
+        assert pages == whole
+        orders.append(whole)
+    assert orders[0] != orders[1]
+    # It is an order, not something to filter on.
+    bad = {"filter": {"op": "and", "rules": [{"field": "random", "op": "eq", "value": "x"}]}}
     assert (await authed.patch(f"/api/playlists/{pid}", json={"query": bad})).status_code == 422
 
 

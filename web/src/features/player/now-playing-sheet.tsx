@@ -14,6 +14,7 @@ import { startMorph } from '@/features/player/now-playing-morph'
 import { Controls, SeekBar, SourceBadge } from '@/features/player/player-bar'
 import { current } from '@/features/player/queue'
 import { QueuePanel } from '@/features/player/queue-panel'
+import { SleepButton } from '@/features/player/sleep-button'
 import { MoreMenu, trackActions } from '@/features/shell/item-actions'
 import { cn } from '@/lib/utils'
 
@@ -135,6 +136,7 @@ export function NowPlayingSheet({ open, onClosed }: { open: boolean; onClosed: (
               <Controls size="xl" />
               <div data-round="" className="-mx-2 mt-4 flex items-center justify-between gap-1">
                 <CastButton className={ICON} />
+                <SleepButton className={ICON} />
                 <Panel
                   title="Equalizer"
                   Icon={SlidersVertical}

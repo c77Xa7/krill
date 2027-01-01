@@ -135,7 +135,7 @@ export function SettingsPage() {
               <SettingsGroup
                 title="Profiles and Sign-In"
                 description="Who uses this server, and how you sign in: password, PIN, biometrics or not at all."
-                sections={['Your Sign-In', 'Profiles']}
+                sections={['Your Sign-In', ...(owner ? ['Profiles'] : [])]}
               >
                 <SignInSection />
                 <ProfilesSection />
@@ -1191,7 +1191,6 @@ function PersonalSection() {
 
   return (
     <Section
-      folded
       title="Ratings and Play Statistics"
       description="Choose where each value is kept: in Krill only, in the music file only, or in both. Writing to files on every play is slow and changes the file's modified date, so play statistics default to Krill only."
     >

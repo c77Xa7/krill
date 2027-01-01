@@ -573,7 +573,7 @@ function SmartForm({
         <FilterBuilder group={group} onChange={setGroup} />
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <SortMenu sort={sort} onChange={setSort} />
+        <SortMenu random sort={sort} onChange={setSort} />
         <label className="flex items-center gap-2 text-[13px] font-medium">
           Limit to
           <Input

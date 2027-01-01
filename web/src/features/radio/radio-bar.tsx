@@ -3,6 +3,7 @@ import { type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { CastButton } from '@/features/player/cast-button'
+import { SleepButton } from '@/features/player/sleep-button'
 import { playRadio, shuffleRadio, stop, useRadio } from '@/features/radio/radio-player'
 import { StationArt } from '@/features/radio/station-dialog'
 import { cn } from '@/lib/utils'
@@ -48,6 +49,7 @@ export function RadioBar({ compact = false, extra }: { compact?: boolean; extra?
       </Link>
       <div data-round="" className={cn('flex items-center gap-2', !compact && 'flex-[2] justify-center')}>
         <CastButton />
+        <SleepButton radio />
         {r.status === 'error' && (
           <button
             type="button"

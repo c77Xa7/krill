@@ -1,4 +1,4 @@
-import { axe, chooseModel, expect, openView, test } from './fixtures'
+import { axe, chooseModel, expect, openSection, openView, test } from './fixtures'
 
 // M11: the phone layout (DESIGN.md 3), as in the Android app: bottom navigation, mini player,
 // now playing with a thick seek bar, queue and lyrics sheets, and the assistant as a bottom sheet
@@ -314,6 +314,7 @@ test('the now playing bar takes the accent, readable in both modes', async ({
   const auth = { Authorization: `Bearer ${token}` }
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Appearance' }).click()
+  await openSection(page, 'Theme')
   const saved = page.waitForResponse((r) => r.url().endsWith('/ui.player_accent') && r.ok())
   await page
     .getByRole('radiogroup', { name: 'Now playing bar' })
@@ -407,6 +408,7 @@ test('settings list signed-in devices and sign one out', async ({ signedIn: page
   expect(made.ok()).toBeTruthy()
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Apps and Services' }).click()
+  await openSection(page, 'Apps and Devices')
   const devices = page.getByRole('list', { name: 'Signed-in devices' })
   await expect(devices).toContainText('E2E phone')
   await expect(page.getByText(/No Android app on this server|Get Krill for Android/)).toBeVisible()

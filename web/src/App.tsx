@@ -20,6 +20,7 @@ import { PlaylistsPage } from '@/features/playlists/playlists-page'
 import { AssistantPage } from '@/features/assistant/assistant-page'
 import { NowPlayingPage } from '@/features/player/now-playing-page'
 import { NowPlayingSheet } from '@/features/player/now-playing-sheet'
+import { PlayHistoryPage } from '@/features/player/play-history-page'
 import { HealthPage } from '@/features/plans/health-page'
 import { TidyPage } from '@/features/tidy/tidy-page'
 import { MixesPage } from '@/features/radio/mixes-page'
@@ -160,6 +161,7 @@ function PageRoutes({
         <Route path="new-releases" element={<ReleasesPage />} />
         <Route path="tracks/:trackId" element={<TrackPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="play-history" element={<PlayHistoryPage />} />
         <Route path="import/musicbee" element={<MusicBeeImportPage />} />
         <Route path="health" element={<HealthPage />} />
         <Route path="tidy" element={<TidyPage />} />

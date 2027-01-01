@@ -1,4 +1,4 @@
-import { axe, expect, test } from './fixtures'
+import { axe, expect, openSection, test } from './fixtures'
 
 const SHOT = 'test-results/screens'
 
@@ -37,6 +37,7 @@ test('a profile with a PIN and biometrics, and one without a sign-in', async ({
   await page.reload()
   const group = page.getByRole('dialog', { name: 'Profiles and Sign-In' })
   await expect(group.getByRole('list', { name: 'Profiles' })).toContainText('owner')
+  await openSection(page, 'Your Sign-In')
   await expect(group.getByText('Username and password').first()).toBeVisible()
 
   // The owner's own name: shown here, never saved, as the other tests sign in with it.

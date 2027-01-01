@@ -1,5 +1,5 @@
 import { zip } from '../src/test/zip'
-import { axe, expect, PASSWORD, test, USERNAME } from './fixtures'
+import { axe, expect, openSection, PASSWORD, test, USERNAME } from './fixtures'
 
 // M12: the web app as the Windows app sees it. Tauri is faked in the page: its commands are
 // recorded, and "Credential Manager" is kept in sessionStorage so it survives a reload. The real
@@ -90,6 +90,7 @@ test('connects over HTTP after the warning, keeps a device token and signs out',
   // Settings → Windows app.
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Apps and Services' }).click()
+  await openSection(page, 'Windows App')
   const section = page.getByRole('dialog', { name: 'Apps and Services' })
   await section.getByLabel('Start with Windows').check()
   await expect(section.getByLabel('Start with Windows')).toBeChecked()
@@ -127,11 +128,13 @@ test('on Linux it calls itself Krill for Linux', async ({ page, token, baseURL }
   )
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Apps and Services' }).click()
+  await openSection(page, 'Linux App')
   const section = page.getByRole('dialog', { name: 'Apps and Services' })
   await expect(section.getByLabel('Start when you sign in')).toBeVisible()
   await expect(section).not.toContainText('Start with Windows')
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Version History' }).click()
+  await openSection(page, 'Updates')
   await expect(page.getByRole('dialog', { name: 'Version History' })).toContainText('Krill for Linux 0.1.0')
 })
 
@@ -201,6 +204,7 @@ test('goes on without a server, then brings its stations along to one', async ({
     r.fulfill({ json: { tag_name: 'v99.0.0' } }),
   )
   await page.getByRole('button', { name: 'Version History' }).click()
+  await openSection(page, 'Updates')
   const history = page.getByRole('dialog', { name: 'Version History' })
   await expect(history).toContainText('Krill for Windows 0.1.0')
   await expect(history.getByText('You have the newest version.')).toBeVisible()

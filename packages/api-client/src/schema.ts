@@ -2146,6 +2146,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/plays/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Play Stats
+     * @description The profile's own listening: totals and the most played tracks, albums and artists.
+     */
+    get: operations["play_stats"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/tracks/{track_id}/lyrics": {
     parameters: {
       query?: never;
@@ -6057,6 +6077,32 @@ export interface components {
       at: string;
       track: components["schemas"]["TrackRow"];
     };
+    /** PlayStats */
+    PlayStats: {
+      /** Plays */
+      plays: number;
+      /**
+       * Tracks
+       * @description Different tracks played
+       */
+      tracks: number;
+      /**
+       * Seconds
+       * @description About how long was listened: the played tracks' lengths
+       */
+      seconds: number;
+      /**
+       * First
+       * @description The first play counted here
+       */
+      first: string | null;
+      /** Top Tracks */
+      top_tracks: components["schemas"]["TopTrack"][];
+      /** Top Albums */
+      top_albums: components["schemas"]["TopAlbum"][];
+      /** Top Artists */
+      top_artists: components["schemas"]["TopArtist"][];
+    };
     /** PlaylistIn */
     PlaylistIn: {
       /** Name */
@@ -7468,6 +7514,32 @@ export interface components {
       token: string;
       /** Expires At */
       expires_at: string | null;
+    };
+    /** TopAlbum */
+    TopAlbum: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string;
+      /** Album Artist */
+      album_artist: string;
+      /** Plays */
+      plays: number;
+    };
+    /** TopArtist */
+    TopArtist: {
+      /** Id */
+      id: number;
+      /** Name */
+      name: string;
+      /** Plays */
+      plays: number;
+    };
+    /** TopTrack */
+    TopTrack: {
+      track: components["schemas"]["TrackRow"];
+      /** Plays */
+      plays: number;
     };
     /** TrackDetail */
     TrackDetail: {
@@ -11891,6 +11963,38 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PlayOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  play_stats: {
+    parameters: {
+      query?: {
+        /** @description The last so many days; all if left out */
+        days?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlayStats"];
         };
       };
       /** @description Validation Error */

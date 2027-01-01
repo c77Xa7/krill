@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.library import lyrics, personal, plays
 from app.library.models import PersonalMetadata, PlayEvent, ScrobbleAccount, ScrobbleItem, Track
 from app.library.reader import read_file
-from app.models import Job
+from app.models import Job, User
 from app.scrobble import service as scrobble
 from tests.conftest import pick
 from tests.test_personal import run_queued
@@ -66,6 +66,44 @@ async def test_counts_and_history(
     assert recent[0]["at"] > recent[1]["at"]
     assert recent[0]["track"]["play_count"] == 2
     assert (await play(authed, 999999, "play", 10)).status_code == 404
+
+
+async def test_history_pages_by_time_and_stats(
+    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
+) -> None:
+    a, b = pick(scanned, "flac"), pick(scanned, "mp3")
+    now = datetime.now(UTC)
+    # The last one sent is the oldest: made offline, as on a phone.
+    for t, days in ((a, 0), (b, 1), (a, 40), (a, 2)):
+        at = (now - timedelta(days=days)).isoformat()
+        r = await play(authed, t.id, "play", (t.duration or 0) / 2, at=at)
+        assert r.status_code == 201, r.text
+    await play(authed, b.id, "skip", 0.1)
+    other = User(username="other", password_hash="x")
+    db.add(other)
+    await db.flush()
+    db.add(PlayEvent(user_id=other.id, track_id=b.id, kind="play", at=now, played_seconds=1))
+    await db.commit()
+
+    seen: list[dict[str, Any]] = []
+    while page := (
+        await authed.get(
+            "/api/plays", params={"limit": 1, **({"before": seen[-1]["id"]} if seen else {})}
+        )
+    ).json()["items"]:
+        seen += page
+    assert [p["track"]["id"] for p in seen] == [a.id, b.id, a.id, a.id]
+    assert [p["at"] for p in seen] == sorted((p["at"] for p in seen), reverse=True)
+
+    s = (await authed.get("/api/plays/stats")).json()
+    assert (s["plays"], s["tracks"]) == (4, 2)  # neither the skip nor the other profile's
+    assert s["seconds"] == pytest.approx(3 * (a.duration or 0) + (b.duration or 0))
+    assert [(x["track"]["id"], x["plays"]) for x in s["top_tracks"]] == [(a.id, 3), (b.id, 1)]
+    assert sum(x["plays"] for x in s["top_albums"]) == 4
+    assert s["top_artists"][0]["plays"] >= 3
+    s = (await authed.get("/api/plays/stats", params={"days": 7})).json()
+    assert s["plays"] == 3
+    assert datetime.fromisoformat(s["first"]) > now - timedelta(days=3)
 
 
 async def test_file_writes_are_batched(
