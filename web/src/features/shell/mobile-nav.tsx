@@ -158,9 +158,9 @@ export function PhoneBottom({
         {player && <MiniPlayer hidden={sheet} />}
         <nav aria-label="Main">
           <ul className="relative flex">
-            {/* The current tab's pill slides between tabs, as the wide screen's tabs do. */}
+            {/* The current tab's circle stretches from tab to tab, as the wide screen's tabs do. */}
             <TabIndicator
-              selector='[aria-current="page"] [data-tab-mark]'
+              selector="[aria-current] [data-tab-mark]"
               className="rounded-full border-2 border-outline bg-primary"
             />
             {shown.map((t) => (
@@ -191,27 +191,24 @@ export function PhoneBottom({
 const TAB =
   'flex h-17 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] leading-tight font-medium'
 
-/** A tab's icon. A link's pill is the sliding TabIndicator; `filled` draws it here instead (More). */
+/** A tab's icon; the circle behind the current one is the TabIndicator. */
 function TabMark({
   Icon,
   on,
   iconsOnly,
-  filled = false,
 }: {
   Icon: LucideIcon
   on: boolean
   /** No name under it: a bigger icon takes its room. */
   iconsOnly: boolean
-  filled?: boolean
 }) {
   return (
     <span
       data-tab-mark
       className={cn(
-        'relative flex items-center justify-center rounded-full border-2 border-transparent transition-colors',
-        iconsOnly ? 'h-9 w-full max-w-13' : 'h-6.5 w-10',
+        'relative flex items-center justify-center transition-colors',
+        iconsOnly ? 'size-11' : 'size-9',
         on && 'text-primary-foreground',
-        on && filled && 'border-outline bg-primary',
       )}
     >
       <Icon className={iconsOnly ? 'size-6' : 'size-4'} aria-hidden="true" />
@@ -259,8 +256,11 @@ function MoreTabs({
   const [open, setOpen] = useState(false)
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className={cn(TAB, on ? 'font-bold text-foreground' : 'text-muted-foreground')}>
-        <TabMark Icon={Ellipsis} on={on} iconsOnly={iconsOnly} filled />
+      <SheetTrigger
+        aria-current={on || undefined}
+        className={cn(TAB, on ? 'font-bold text-foreground' : 'text-muted-foreground')}
+      >
+        <TabMark Icon={Ellipsis} on={on} iconsOnly={iconsOnly} />
         <span className={cn(iconsOnly && 'sr-only')}>More</span>
       </SheetTrigger>
       <SheetContent title="More Tabs">

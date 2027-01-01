@@ -73,7 +73,7 @@ def _text(v: str | None) -> str | None:
 
 
 class TermOut(BaseModel):
-    id: int | None = Field(description="None for a music genre that is not in the list yet")
+    id: int | None = Field(description="None for a genre that is not in your own list")
     kind: Kind
     name: str
     stations: int
@@ -108,7 +108,8 @@ class RenameOut(BaseModel):
 @router.get("/api/vocab")
 async def list_terms(db: DbSession, auth: CurrentAuth, kind: Kind) -> list[TermOut]:
     """One list per kind, shared by radio and mixes. Genres also list your music's genres (read
-    from the files) and are spelt as most of its tracks spell them."""
+    from the files), spelt as most of its tracks spell them, and all of MusicBrainz's when that is
+    the list you chose."""
     user = auth[0]
     use = await vocab.usage(db, user.id)
     terms = (
@@ -129,6 +130,9 @@ async def list_terms(db: DbSession, auth: CurrentAuth, kind: Kind) -> list[TermO
         listed = await vocab.listed_genres(db, user.id)
         for k, term in out.items():
             term.listed = k in listed
+        for k, name in listed.items():
+            if k not in out:  # one of MusicBrainz's that nothing uses
+                out[k] = TermOut(id=None, kind=kind, name=name, stations=0, mixes=0, tracks=0)
     return sorted(out.values(), key=lambda t: t.name.casefold())
 
 

@@ -61,5 +61,6 @@ test('play an album, control it, reorder the queue', async ({ signedIn: page, re
 test('now playing view', async ({ signedIn: page }) => {
   await page.goto('/now-playing')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now Playing')
+  await page.waitForLoadState('networkidle') // the saved theme is in
   expect(await axe(page)).toEqual([])
 })

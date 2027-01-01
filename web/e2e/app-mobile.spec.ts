@@ -420,7 +420,7 @@ test('settings list signed-in devices and sign one out', async ({ signedIn: page
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
 })
 
-test('the play button and its shadow stay clear of the player bar’s edge, grey on black', async ({
+test('the play button and its shadow stay clear of the player bar’s edge, and can be told from a black bar', async ({
   signedIn: page,
   request,
   token,
@@ -440,12 +440,25 @@ test('the play button and its shadow stay clear of the player bar’s edge, grey
     await expect(play).toBeVisible()
     await page.screenshot({ path: 'test-results/screens/phone-bars-black.png' })
     const shadow = await play.evaluate((el) => getComputedStyle(el).boxShadow)
-    expect(shadow).toContain('rgb(87, 87, 87)')
+    expect(shadow).toContain('oklab(') // the tabs' colour, darkened
     const down = Number(/\) \d+px (\d+)px/.exec(shadow)?.[1])
     const bottom = (el: Element) => el.getBoundingClientRect().bottom
     const edge = await bar.evaluate((el) => parseFloat(getComputedStyle(el).borderBottomWidth))
     const room = (await bar.evaluate(bottom)) - edge - (await play.evaluate(bottom)) - down
     expect(room).toBeGreaterThanOrEqual(4)
+    // The current tab is a circle, centred on its icon once it has landed.
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    await nav.getByRole('link', { name: 'Radio' }).click()
+    await expect(nav.getByRole('link', { name: 'Radio' })).toHaveAttribute('aria-current', 'page')
+    const circle = nav.locator('ul > span')
+    await circle.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const box = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [x, y, width, height].map(Math.round)
+    }
+    const at = await circle.evaluate(box)
+    expect(at[2]).toBe(at[3])
+    expect(at).toEqual(await nav.locator('[aria-current] [data-tab-mark]').evaluate(box))
     // Another accent keeps the black shadow.
     await put('ui.theme', {
       mode: 'light',
@@ -454,10 +467,57 @@ test('the play button and its shadow stay clear of the player bar’s edge, grey
       livelyAccents: { dark: '#FF7A00', light: '#FF7A00' },
     })
     await page.reload()
-    await expect
-      .poll(() => play.evaluate((el) => getComputedStyle(el).boxShadow))
-      .not.toContain('rgb(87, 87, 87)')
+    await expect.poll(() => play.evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('oklab(')
     await page.screenshot({ path: 'test-results/screens/phone-bars-orange.png' })
+  } finally {
+    await put('ui.player_accent', false)
+    await put('ui.theme', { mode: 'dark', accents })
+  }
+})
+
+test('now playing shrinks into the player bar in the bar’s own colour', async ({
+  signedIn: page,
+  request,
+  token,
+}) => {
+  const auth = { Authorization: `Bearer ${token}` }
+  const put = (key: string, value: unknown) =>
+    request.put(`/api/me/settings/${key}`, { headers: auth, data: { value } })
+  const accents = { dark: '#0266FC', light: '#FF2E88' }
+  await put('ui.theme', { mode: 'dark', accents, look: 'lively' })
+  await put('ui.player_accent', true)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/tracks')
+    await page.getByRole('table', { name: 'Tracks' }).getByRole('row').nth(1).click()
+    const bar = page.getByRole('region', { name: 'Player' })
+    await expect(bar).toHaveClass(/player-accent/)
+    const fill = (el: Element) => getComputedStyle(el).backgroundColor
+    const colour = await bar.evaluate(fill)
+    const button = await bar.getByRole('button', { name: 'Pause' }).evaluate(fill)
+    await bar.getByRole('link', { name: /Now playing/ }).click()
+    const close = page.getByRole('button', { name: 'Close now playing' })
+    await expect(close).toBeVisible()
+    await page.waitForTimeout(500) // grown
+    // The bar it turns into has the real one's colours, not the view's.
+    const copy = page.locator('[data-np-mini] button[aria-label="Pause"]')
+    expect(await copy.evaluate(fill)).toBe(button)
+    // What fills the panel on every frame of the way down, by how tall it still is.
+    const frames = await close.evaluate(async (button) => {
+      const sheet = button.closest('main') as HTMLElement
+      const seen: { height: number; fill: string }[] = []
+      button.click()
+      while (sheet.isConnected) {
+        await new Promise(requestAnimationFrame)
+        if (sheet.isConnected)
+          seen.push({ height: sheet.offsetHeight, fill: getComputedStyle(sheet).backgroundColor })
+      }
+      return seen
+    })
+    expect(frames[0].fill).not.toBe(colour)
+    const small = frames.filter((f) => f.height < 300)
+    expect(small.length).toBeGreaterThan(0)
+    expect(new Set(small.map((f) => f.fill))).toEqual(new Set([colour]))
   } finally {
     await put('ui.player_accent', false)
     await put('ui.theme', { mode: 'dark', accents })

@@ -9,6 +9,8 @@ const BORDER = 2 // px, the sheet's and the bottom block's outline
 /** The finger pulling the mini player up, until now playing is there to follow it. */
 export const pullUp: { y: number | null } = { y: null }
 
+const fillOf = (el: Element) => getComputedStyle(el).backgroundColor
+
 type Rect = { x: number; y: number; w: number; h: number }
 const mix = (a: number, b: number, p: number) => a + (b - a) * p
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
@@ -43,13 +45,16 @@ export function startMorph(sheet: HTMLElement, leave: () => void) {
     const art = cover ? rect(cover) : open
     const bar = bottom?.querySelector('[data-mini-player]')
     const panel = bottom?.firstElementChild
+    const fill = { from: fillOf(sheet), to: fillOf(sheet) }
     const at = { x: art.x - open.x - BORDER, y: art.y - open.y - BORDER }
     if (!bar) {
       // Nothing is playing, so there is no mini player: it shrinks away into the tabs' top edge.
       const b = panel ? rect(panel) : { ...open, y: open.y + open.h }
-      return { open, closed: { ...b, h: 0 }, art, at, artTo: { x: 0, y: 0, w: 0 }, miniW: 0 }
+      return { open, closed: { ...b, h: 0 }, art, at, artTo: { x: 0, y: 0, w: 0 }, miniW: 0, fill }
     }
     const b = rect(bar)
+    // A bar without a colour of its own shows the block's.
+    fill.to = [bar, panel].map((el) => el && fillOf(el)).find((c) => c && c !== 'rgba(0, 0, 0, 0)') ?? fill.to
     const thumb = bar.querySelector('a')?.firstElementChild
     const t = thumb ? rect(thumb) : b
     return {
@@ -60,6 +65,7 @@ export function startMorph(sheet: HTMLElement, leave: () => void) {
       at,
       artTo: { x: t.x - b.x, y: t.y - b.y, w: t.w },
       miniW: b.w,
+      fill,
     }
   }
 
@@ -70,12 +76,14 @@ export function startMorph(sheet: HTMLElement, leave: () => void) {
       return clear()
     }
     geo ??= measure()
-    const { open, closed, art, at, artTo, miniW } = geo
+    const { open, closed, art, at, artTo, miniW, fill } = geo
     const y = mix(open.y, closed.y, p)
     const h = mix(open.h, closed.h, p)
     // Square at the screen's edges, round as soon as it leaves them, then the block's own corners.
     const top = p < 0.1 ? p * 200 : mix(20, 12, (p - 0.1) / 0.9)
     const foot = Math.min(p * 200, 20, (1 - p) * 80)
+    // The bar's colour well before it is as small: the bar that fades in over it changes none.
+    const taken = clamp((p - 0.25) / 0.35)
     Object.assign(sheet.style, {
       inset: 'auto',
       left: `${mix(open.x, closed.x, p)}px`,
@@ -83,6 +91,8 @@ export function startMorph(sheet: HTMLElement, leave: () => void) {
       width: `${mix(open.w, closed.w, p)}px`,
       height: `${h}px`,
       borderRadius: `${top}px ${top}px ${foot}px ${foot}px`,
+      backgroundColor:
+        taken === 1 ? fill.to : `color-mix(in oklab, ${fill.to} ${taken * 100}%, ${fill.from})`,
     })
     // What is inside keeps its full size, so nothing reflows while the panel closes over it.
     if (scroller)

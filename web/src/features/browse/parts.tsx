@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Wordmark } from '@/components/wordmark'
 import { PageToolbar, type PageTools } from '@/features/shell/page-toolbar'
 import { useOrderedTabs, useVisibleTabs } from '@/features/settings/library-tabs'
+import { boxOf, place, slideTo, type Box } from '@/lib/slide'
 import { cn } from '@/lib/utils'
 
 export { LIBRARY_TABS } from '@/features/settings/library-tabs'
@@ -37,12 +38,10 @@ function Masthead({ title }: { title: ReactNode }) {
   )
 }
 
-type Box = { x: number; y: number; w: number; h: number }
 // The fill's last slide. Each page mounts its own header (and may mount it again when its data
 // loads), so a new header picks the slide up where the last one was: from the tab you were on to
 // the one you chose, continuing mid-way if it is the same slide.
 let slide: { from: Box | null; to: Box; at: number } | null = null
-const SLIDE_MS = 400 // the length of --spring-snappy
 
 /** The filled tab's colour, sliding from the tab you were on to the one you chose. */
 function TabSlide() {
@@ -53,34 +52,19 @@ function TabSlide() {
     const tab = el?.parentElement?.querySelector<HTMLElement>('a[aria-current="page"]')
     if (!el || !tab) return
     if (!tab.offsetWidth) return // kept under an opened item
-    const measure = () => ({ x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight })
-    const to = measure()
+    const to = boxOf(tab)
     const now = performance.now()
     const same = slide && slide.to.x === to.x && slide.to.w === to.w
     const current = same && slide ? slide : { from: slide?.to ?? null, to, at: now }
     slide = current
-    const { from, at } = current
-    const put = (b: Box) => {
-      el.style.translate = `${b.x}px ${b.y}px`
-      el.style.width = `${b.w}px`
-      el.style.height = `${b.h}px`
-    }
-    el.style.transition = 'none'
-    put(from ?? to)
+    slideTo(el, current.from, to, now - current.at)
     el.style.opacity = '1'
-    const elapsed = now - at
-    if (from && elapsed < SLIDE_MS) {
-      void el.offsetWidth // commit the start before gliding
-      el.style.transition = 'translate var(--spring-snappy), width var(--spring-snappy)'
-      el.style.transitionDelay = `${-elapsed}ms`
-    }
-    put(to)
     // The tabs grow when the font arrives after the page, or the style changes.
     const resize = new ResizeObserver(() => {
-      const box = measure()
+      const box = boxOf(tab)
       if (!box.w || (box.x === current.to.x && box.w === current.to.w)) return
       current.to = box
-      put(box)
+      place(el, box)
     })
     for (const link of el.parentElement?.querySelectorAll('a') ?? [])
       resize.observe(link, { box: 'border-box' })

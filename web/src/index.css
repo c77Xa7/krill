@@ -632,7 +632,8 @@ body:has(> [data-radix-popper-content-wrapper] > [data-phone-sheet][data-state='
   }
 }
 
-/* A black accent: what it fills has a dark grey shadow, as a black one runs into it. */
+/* A black accent: what it fills has a shadow that can be told from it, in Lively the phone's tabs'
+   colour (the fifth block) darkened. */
 html[data-black-accent]
   :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
   --shadow: #575757;
@@ -641,6 +642,7 @@ html[data-black-accent]
 }
 html[data-black-accent][data-look='lively']
   :is(.player-accent, .press.bg-primary, [data-bottom-bar] > .panel:has(.player-accent)) {
+  --shadow: color-mix(in oklab, var(--block-5), black 45%);
   --shadow-hard: 5px 5px 0 var(--shadow);
 }
 
@@ -1316,6 +1318,11 @@ html[data-look='lively'] {
   & [data-mini-player]:not(.player-accent),
   & main:has(> * > [data-np-scroller]) {
     --surface: var(--block-2);
+  }
+  /* Now playing's copy of the phone's player bar lies on that view, the real one on the tabs' block. */
+  & [data-np-mini] {
+    --card: var(--block-5);
+    --card-foreground: var(--ink);
   }
   & [data-top-bar],
   & [data-browse-header][class*='max-lg:bg-surface'] {

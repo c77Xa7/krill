@@ -184,6 +184,42 @@ async def test_genre_list_includes_music_genres(
         assert names[g.casefold()]["id"] is None  # not in the list until a station or mix uses it
 
 
+async def test_the_chosen_genre_list_is_shown_and_suggested_in_full(authed: AsyncClient) -> None:
+    async def suggest(prefix: str, field: str = "genre") -> list[str]:
+        r = await authed.get("/api/tags/suggest", params={"field": field, "prefix": prefix})
+        assert r.status_code == 200
+        return r.json()
+
+    async def names() -> set[str]:
+        return {t["name"] for t in (await authed.get("/api/vocab?kind=genre")).json()}
+
+    # No music at all. The user's own list, until they choose: what nothing uses is suggested too.
+    assert await suggest("") == [] and await names() == set()
+    assert (await authed.post("/api/vocab", json={"kind": "genre", "name": "Goa Krill"})).is_success
+    assert await suggest("goa") == ["Goa Krill"]
+
+    await authed.put("/api/me/settings/ui.genre_list", json={"value": "musicbrainz"})
+    assert await suggest("GOA") == ["goa trance"]
+    assert len(await suggest("a")) == 10
+    assert await suggest("goa", "album") == []
+    assert len(await names()) == 2233 + 1  # and the user's own, which the web app leaves out
+
+
+async def test_genre_suggestions_start_with_the_librarys_own(
+    authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
+) -> None:
+    t = await db.get(Track, next(iter(scanned.values())).id, populate_existing=True)
+    assert t is not None
+    t.tags = {**t.tags, "genre": ["Goa  Trance", "Goatcore"]}
+    await db.commit()
+    await authed.put("/api/me/settings/ui.genre_list", json={"value": "musicbrainz"})
+    r = await authed.get("/api/tags/suggest", params={"field": "genre", "prefix": "goa"})
+    assert sorted(r.json()) == [
+        "Goa  Trance",
+        "Goatcore",
+    ]  # MusicBrainz's "goa trance" is the same genre
+
+
 async def test_mix_and_station_genres_follow_the_librarys_spelling(
     authed: AsyncClient, db: AsyncSession, scanned: dict[str, Track]
 ) -> None:

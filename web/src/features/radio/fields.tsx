@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 
-import { listTerms, type TermKind } from '@/features/radio/api'
+import { listTerms, type Term, type TermKind } from '@/features/radio/api'
 import { TagInput } from '@/features/tags/tag-input'
 
 /** The shared genre, mood and style lists. Genres include the music library's own. */
@@ -21,8 +21,11 @@ export function FormRow({ label, children, hint }: { label: string; children: Re
   )
 }
 
+/** What has a term: tracks, stations and mixes together. */
+export const inUse = (t: Term) => t.tracks + t.stations + t.mixes
+
 /** A term's text box: the one the tag editors use, suggesting from the shared list. Of the genres
- * only those something uses: the list in Settings can hold others. */
+ * those something uses come first, then the rest of the list chosen in Settings. */
 function TermBox({
   kind,
   label,
@@ -38,9 +41,10 @@ function TermBox({
 }) {
   const id = useId()
   const terms = useTerms(kind)
-  const names = (terms.data ?? [])
-    .filter((t) => kind !== 'genre' || t.tracks || t.stations || t.mixes)
-    .map((t) => t.name)
+  const all = terms.data ?? []
+  const names = (
+    kind === 'genre' ? [...all.filter(inUse), ...all.filter((t) => t.listed && !inUse(t))] : all
+  ).map((t) => t.name)
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-[13px] font-medium">

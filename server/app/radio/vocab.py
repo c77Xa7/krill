@@ -13,7 +13,8 @@ from app.models import Setting
 from app.radio.models import MixGenre, StationGenre, VocabTerm
 
 MAX_GENRES = 20  # on one station or mix
-# The user setting that picks the genre list the rules go by: "musicbrainz", or the user's own.
+# The user setting that picks the genre list the rules and suggestions go by: "musicbrainz", or
+# the user's own.
 GENRE_LIST = "ui.genre_list"
 # MusicBrainz's genres, one a line (public domain, CC0; fetched 2026-12-31). In Krill rather than
 # asked for, as MusicBrainz is often too busy to answer and can be switched off. For a newer copy:
@@ -30,20 +31,24 @@ def key(name: str) -> str:
 
 
 @cache
-def musicbrainz_genres() -> frozenset[str]:
+def musicbrainz_genres() -> dict[str, str]:
     names = MUSICBRAINZ_GENRES.read_text(encoding="utf-8").splitlines()
-    return frozenset(k for n in names if (k := key(n)))
+    return {k: clean(n) for n in names if (k := key(n))}
 
 
-async def listed_genres(db: AsyncSession, user_id: int) -> frozenset[str]:
-    """The keys of the genres in the list the user chose: MusicBrainz's or their own."""
+async def listed_genres(db: AsyncSession, user_id: int) -> dict[str, str]:
+    """The genres in the list the user chose, MusicBrainz's or their own: key -> name."""
     chosen = await db.scalar(
         select(Setting.value).where(Setting.user_id == user_id, Setting.key == GENRE_LIST)
     )
     if chosen == "musicbrainz":
         return musicbrainz_genres()
-    own = select(VocabTerm.name_key).where(VocabTerm.user_id == user_id, VocabTerm.kind == "genre")
-    return frozenset((await db.execute(own)).scalars())
+    own = (
+        select(VocabTerm.name_key, VocabTerm.name)
+        .where(VocabTerm.user_id == user_id, VocabTerm.kind == "genre")
+        .order_by(VocabTerm.name_key)
+    )
+    return {k: n for k, n in await db.execute(own)}
 
 
 async def upsert(db: AsyncSession, user_id: int, kind: str, names: list[str]) -> list[VocabTerm]:

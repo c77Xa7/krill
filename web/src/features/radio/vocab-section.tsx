@@ -16,7 +16,7 @@ import {
   type Term,
   type TermKind,
 } from '@/features/radio/api'
-import { useTerms } from '@/features/radio/fields'
+import { inUse, useTerms } from '@/features/radio/fields'
 import { Section } from '@/features/settings/section'
 import { useUserSettings } from '@/features/tracks/columns'
 import { putUserSetting } from '@/lib/user-settings'
@@ -39,7 +39,7 @@ function uses(t: Pick<Term, 'tracks' | 'stations' | 'mixes'>): string {
   )
 }
 
-/** The genre list the issue rule goes by: the user's own, or MusicBrainz's (server/app/radio/vocab.py). */
+/** The genre list the issue rule and the genre boxes go by: the user's own, or MusicBrainz's (server/app/radio/vocab.py). */
 const GENRE_LIST = 'ui.genre_list'
 type GenreList = 'own' | 'musicbrainz'
 
@@ -59,6 +59,7 @@ function useGenreList() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['vocab'] })
+      await qc.invalidateQueries({ queryKey: ['tag-suggest'] })
       await qc.invalidateQueries({ queryKey: ['album-flags'] })
     },
   })
@@ -97,10 +98,10 @@ export function VocabSection() {
           />
           <p className="text-[13px] text-muted-foreground">
             {list === 'own' ? (
-              'Issue Flags marks albums with a genre that is not in the list you keep here.'
+              'Genre boxes suggest from the list you keep here. Issue Flags marks albums with a genre that is not in it.'
             ) : (
               <>
-                Issue Flags marks albums with a genre that is not one of{' '}
+                Genre boxes suggest your library’s genres, then{' '}
                 <a
                   href="https://musicbrainz.org/genres"
                   target="_blank"
@@ -109,8 +110,9 @@ export function VocabSection() {
                 >
                   MusicBrainz’s genres
                 </a>
-                , about 2,200. Capital letters don’t matter, other spelling does: “Drum & Bass” is “drum and
-                bass” there. Your own list is kept.
+                , about 2,200. Issue Flags marks albums with a genre that is not one of them. Capital letters
+                don’t matter, other spelling does: “Drum & Bass” is “drum and bass” there. Your own list is
+                kept.
               </>
             )}
           </p>
@@ -141,6 +143,7 @@ function RebuildGenres() {
       if (!confirm(ask.filter(Boolean).join('\n\n'))) return null
       const done = await rebuildGenres(true)
       await qc.invalidateQueries({ queryKey: ['vocab'] })
+      await qc.invalidateQueries({ queryKey: ['tag-suggest'] })
       await qc.invalidateQueries({ queryKey: ['album-flags'] })
       return `Genre list rebuilt: ${plural(done.removed.length, 'genre')} removed, ${done.added.length} added.`
     },
@@ -160,18 +163,22 @@ function RebuildGenres() {
   )
 }
 
-/** `musicbrainz`: that list is not the user's to change, so this shows only the genres in use, those
- * it lacks first. */
+/** `musicbrainz`: that list is not the user's to change, so this shows the genres in use, those it
+ * lacks first, and then the rest of it. */
 function TermEditor({ kind, musicbrainz }: { kind: TermKind; musicbrainz: boolean }) {
   const qc = useQueryClient()
   const terms = useTerms(kind)
-  const shown = musicbrainz
-    ? terms.data
-        ?.filter((t) => t.tracks || t.stations || t.mixes)
-        .sort((a, b) => Number(a.listed) - Number(b.listed))
+  const [search, setSearch] = useState('')
+  const rank = (t: Term) => (!inUse(t) ? 2 : t.listed ? 1 : 0)
+  const all = musicbrainz
+    ? terms.data?.filter((t) => t.listed || inUse(t)).sort((a, b) => rank(a) - rank(b))
     : terms.data
+  const shown = all?.filter((t) => t.name.toLowerCase().includes(search.trim().toLowerCase()))
   const [name, setName] = useState('')
-  const refresh = () => qc.invalidateQueries({ queryKey: ['vocab'] })
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['vocab'] })
+    await qc.invalidateQueries({ queryKey: ['tag-suggest'] })
+  }
   const refreshAll = async () => {
     await refresh()
     await qc.invalidateQueries({ queryKey: ['radio'] })
@@ -216,16 +223,37 @@ function TermEditor({ kind, musicbrainz }: { kind: TermKind; musicbrainz: boolea
         </form>
       )}
       {terms.isPending && <p className="text-muted-foreground">Loading…</p>}
-      {shown?.length === 0 && <p className="text-muted-foreground">None yet.</p>}
+      {kind === 'genre' && !!all?.length && (
+        <Input
+          type="search"
+          aria-label="Search genres"
+          placeholder="Search genres"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      {shown?.length === 0 && (
+        <p className="text-muted-foreground">{all?.length ? 'No genre matches.' : 'None yet.'}</p>
+      )}
       <ul aria-label={`${kind} list`} className="flex max-h-[50dvh] flex-col overflow-y-auto">
-        {shown?.map((t) => (
-          <TermRow
-            key={`${t.id}-${t.name}`}
-            term={t}
-            onRenamed={refreshAll}
-            onDelete={musicbrainz ? undefined : () => remove.mutate(t)}
-          />
-        ))}
+        {shown?.map((t) =>
+          musicbrainz && !inUse(t) ? (
+            // Two thousand of these: no buttons, and drawn only when scrolled to.
+            <li
+              key={t.name}
+              className="border-b-2 border-outline/30 py-1.5 font-medium [contain-intrinsic-size:auto_2.25rem] [content-visibility:auto] last:border-b-0"
+            >
+              {t.name}
+            </li>
+          ) : (
+            <TermRow
+              key={`${t.id}-${t.name}`}
+              term={t}
+              onRenamed={refreshAll}
+              onDelete={musicbrainz ? undefined : () => remove.mutate(t)}
+            />
+          ),
+        )}
       </ul>
     </div>
   )

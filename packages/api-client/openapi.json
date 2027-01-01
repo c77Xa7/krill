@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Krill",
-    "version": "0.7.3"
+    "version": "0.8.1"
   },
   "paths": {
     "/api/health": {
@@ -2360,7 +2360,7 @@
       "get": {
         "tags": ["tags"],
         "summary": "Suggest Values",
-        "description": "Values a tag field already has on present tracks that start with `prefix` (without\ncase), most used first: the tag editors' suggestions. Spellings that differ only in case\ncount as one value, shown as its most common spelling.",
+        "description": "Values a tag field already has on present tracks that start with `prefix` (without\ncase), most used first: the tag editors' suggestions. Spellings that differ only in case\ncount as one value, shown as its most common spelling. Genres go on with those of the genre\nlist the user chose.",
         "operationId": "suggest_values",
         "security": [
           {
@@ -7625,7 +7625,7 @@
       "get": {
         "tags": ["radio"],
         "summary": "List Terms",
-        "description": "One list per kind, shared by radio and mixes. Genres also list your music's genres (read\nfrom the files) and are spelt as most of its tracks spell them.",
+        "description": "One list per kind, shared by radio and mixes. Genres also list your music's genres (read\nfrom the files), spelt as most of its tracks spell them, and all of MusicBrainz's when that is\nthe list you chose.",
         "operationId": "list_terms",
         "security": [
           {
@@ -19055,7 +19055,7 @@
               }
             ],
             "title": "Id",
-            "description": "None for a music genre that is not in the list yet"
+            "description": "None for a genre that is not in your own list"
           },
           "kind": {
             "type": "string",

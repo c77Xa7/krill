@@ -63,10 +63,12 @@ function CopyButton({ field, input }: { field: string; input: () => HTMLInputEle
   )
 }
 
+const MOST = 200 // suggestions shown: MusicBrainz has 2,200 genres
+
 /** A tag field's text box that suggests values the library already has for that field, starting
  * with what is typed (for several values, the part after the last ";"). Arrows move through the
- * list, Enter picks, Escape closes it. With `suggestions` it offers those instead, all of them on a
- * click in the empty box. */
+ * list, Enter picks, Escape closes it. With `suggestions` it offers those instead, the
+ * first of them on a click in the empty box. */
 export function TagInput({
   field,
   value,
@@ -94,7 +96,7 @@ export function TagInput({
     staleTime: 60_000,
   })
   const has = (v: string) => v.toLowerCase().includes(part.toLowerCase())
-  const items = (suggestions?.filter(has) ?? list.data ?? []).filter((v) => v !== part)
+  const items = (suggestions?.filter(has) ?? list.data ?? []).filter((v) => v !== part).slice(0, MOST)
   const shown = open && (!!suggestions || q !== '') && items.length > 0
 
   // Escape closes the list, not the dialog around it: the dialog listens on the document, so

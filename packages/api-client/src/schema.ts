@@ -932,7 +932,8 @@ export interface paths {
      * Suggest Values
      * @description Values a tag field already has on present tracks that start with `prefix` (without
      *     case), most used first: the tag editors' suggestions. Spellings that differ only in case
-     *     count as one value, shown as its most common spelling.
+     *     count as one value, shown as its most common spelling. Genres go on with those of the genre
+     *     list the user chose.
      */
     get: operations["suggest_values"];
     put?: never;
@@ -2796,7 +2797,8 @@ export interface paths {
     /**
      * List Terms
      * @description One list per kind, shared by radio and mixes. Genres also list your music's genres (read
-     *     from the files) and are spelt as most of its tracks spell them.
+     *     from the files), spelt as most of its tracks spell them, and all of MusicBrainz's when that is
+     *     the list you chose.
      */
     get: operations["list_terms"];
     put?: never;
@@ -7268,7 +7270,7 @@ export interface components {
     TermOut: {
       /**
        * Id
-       * @description None for a music genre that is not in the list yet
+       * @description None for a genre that is not in your own list
        */
       id: number | null;
       /**
