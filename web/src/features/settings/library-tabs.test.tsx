@@ -59,4 +59,13 @@ describe('LibraryTabsSection', () => {
       '/new-releases',
     ])
   })
+
+  it('chooses the view Radio opens in, until then the one last used', async () => {
+    renderTabs({})
+    const views = within(screen.getByRole('radiogroup', { name: 'Radio opens in' }))
+    expect(views.getByRole('radio', { name: 'Last used' })).toBeChecked()
+    await userEvent.click(views.getByRole('radio', { name: 'Grid' }))
+    expect(putUserSetting).toHaveBeenLastCalledWith('ui.radio.opens_in', 'grid')
+    expect(views.getByRole('radio', { name: 'Grid' })).toBeChecked()
+  })
 })

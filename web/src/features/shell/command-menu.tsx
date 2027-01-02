@@ -63,7 +63,7 @@ const PAGES: { label: string; to: string; keywords?: string; needs?: () => boole
 const SETTINGS: { label: string; keywords: string; desktop?: true; needs?: () => boolean }[] = [
   { label: 'Appearance', keywords: 'theme accent colour color dark light mode' },
   { label: 'Animations', keywords: 'motion animation reduced motion transitions' },
-  { label: 'Library Tabs', keywords: 'hide show tabs order' },
+  { label: 'Library Tabs', keywords: 'hide show tabs order radio opens in default view list grid map' },
   {
     label: 'Your Sign-In',
     keywords:

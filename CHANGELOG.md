@@ -6,6 +6,12 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.10.1] - 2027-01-02
+
+### Added
+- Choose the view Radio opens in, List, Grid or Map, in Settings → Appearance → Library Tabs. Until you do, it is the one
+  you used last.
+
 ## [0.10.0] - 2027-01-02
 
 ### Added

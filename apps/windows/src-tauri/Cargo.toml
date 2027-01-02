@@ -1,6 +1,6 @@
 [package]
 name = "krill"
-version = "0.10.0"
+version = "0.10.1"
 description = "Krill for Windows and Linux"
 license = "AGPL-3.0-only"
 edition = "2021"

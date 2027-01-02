@@ -21,6 +21,7 @@ import { Navigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
+import { RADIO_OPENS_IN, RADIO_VIEWS, useRadioOpensIn } from '@/features/radio/view'
 import { Section } from '@/features/settings/section'
 import { useUserSettings } from '@/features/tracks/columns'
 import { useLocal } from '@/lib/connection'
@@ -94,7 +95,8 @@ export function LibraryTabsSection() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   const iconsOnly = useTabIconsOnly()
-  function save(key: string, value: string[] | boolean) {
+  const radioOpensIn = useRadioOpensIn()
+  function save(key: string, value: string[] | boolean | string) {
     qc.setQueryData<Record<string, unknown>>(['user-settings'], (old) => ({ ...old, [key]: value }))
     void putUserSetting(key, value).catch(() => undefined)
   }
@@ -160,6 +162,16 @@ export function LibraryTabsSection() {
           ]}
           value={iconsOnly ? 'icons' : 'names'}
           onChange={(v) => save(ICONS_ONLY, v === 'icons')}
+        />
+      </div>
+      <div className="flex max-w-sm flex-wrap items-center justify-between gap-3 text-sm font-semibold">
+        Radio opens in
+        <Segmented
+          size="sm"
+          label="Radio opens in"
+          options={[{ value: 'last', label: 'Last used' }, ...RADIO_VIEWS]}
+          value={radioOpensIn ?? 'last'}
+          onChange={(v) => save(RADIO_OPENS_IN, v)}
         />
       </div>
     </Section>

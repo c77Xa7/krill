@@ -1,5 +1,5 @@
 import { zip } from '../src/test/zip'
-import { axe, expect, openView, searchPage, test } from './fixtures'
+import { axe, expect, openSection, openView, searchPage, test } from './fixtures'
 
 // Radio and Mixes: add a station and a mix by hand (no outside network), see them share a genre,
 // then rename that genre in Settings.
@@ -245,5 +245,27 @@ test('choose what stations show, and give one a picture', async ({ signedIn: pag
   await expect(item.locator('img')).toHaveAttribute('src', 'https://img.example/good.svg')
   await menu('Remove picture')
   await expect(item.locator('img')).toHaveCount(0)
+
+  // Settings: the view Radio opens in. Another one picked on the page holds until it is left.
+  const setting = (value: string) =>
+    request.put('/api/me/settings/ui.radio.opens_in', { headers, data: { value } })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Appearance' }).click()
+  await openSection(page, 'Library Tabs')
+  const saved = page.waitForResponse((r) => r.url().endsWith('/ui.radio.opens_in') && r.ok())
+  const opensIn = page.getByRole('radiogroup', { name: 'Radio opens in' })
+  await opensIn.getByRole('radio', { name: 'Map' }).click()
+  await saved
+  expect(await axe(page)).toEqual([])
+  await page.keyboard.press('Escape')
+  await page.goto('/radio')
+  await expect(page.getByRole('radio', { name: 'Map' })).toBeChecked()
+  await page.getByRole('radio', { name: 'Grid' }).click()
+  await expect(tile).toBeVisible()
+  const tabs = page.getByRole('navigation', { name: 'Library views' })
+  await tabs.getByRole('link', { name: 'Mixes' }).click()
+  await tabs.getByRole('link', { name: 'Radio' }).click()
+  await expect(page.getByRole('radio', { name: 'Map' })).toBeChecked()
+  await setting('last')
   await request.delete(`/api/radio/stations/${id}`, { headers })
 })

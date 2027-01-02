@@ -20,13 +20,12 @@ import {
   stationGridDisplay,
   stationListDisplay,
 } from '@/features/radio/station-views'
-import { createStoredValue } from '@/lib/store'
+import { RADIO_VIEWS, useRadioView, type RadioView } from '@/features/radio/view'
 import { plural } from '@/features/library/format'
 import { cn } from '@/lib/utils'
 import { useSearchParamText } from '@/features/shell/page-toolbar'
 
-// 'cards' is the list: what it was called before there was a grid.
-const viewStore = createStoredValue<'cards' | 'grid' | 'map'>('krill.radioView', 'cards')
+const VIEW_ICONS: Record<RadioView, typeof List> = { cards: List, grid: LayoutGrid, map: MapIcon }
 
 const STATION_FILTERS: ListField<Station>[] = [
   { id: 'name', label: 'Name', kind: 'text', value: (s) => s.name },
@@ -72,7 +71,7 @@ export function RadioPage() {
   const [dialog, setDialog] = useState<{ station?: Station } | null>(null)
   const { favourite, remove } = useStationMutations()
   const now = useRadio()
-  const view = viewStore.use()
+  const [view, setView] = useRadioView()
   const View = view === 'grid' ? StationGrid : StationList
   const on = {
     onEdit: (station: Station) => setDialog({ station }),
@@ -119,13 +118,12 @@ export function RadioPage() {
             label="View"
             size="sm"
             phoneIcons
-            options={[
-              { value: 'cards', label: 'List', icon: <List aria-hidden="true" /> },
-              { value: 'grid', label: 'Grid', icon: <LayoutGrid aria-hidden="true" /> },
-              { value: 'map', label: 'Map', icon: <MapIcon aria-hidden="true" /> },
-            ]}
+            options={RADIO_VIEWS.map((v) => {
+              const Icon = VIEW_ICONS[v.value]
+              return { ...v, icon: <Icon aria-hidden="true" /> }
+            })}
             value={view}
-            onChange={(v) => viewStore.set(v)}
+            onChange={setView}
           />
         }
         grid={
