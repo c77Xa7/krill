@@ -12,7 +12,10 @@ import { added, mixFields, readBackup, stationFields } from './static-backup'
  * device. The app's requests go to `answer` instead of a server, which gives the same shapes as
  * server/app/radio/router.py and server/app/library/releases.py, so the pages know no difference.
  */
-type Station = Schemas['StationOut']
+type Station = Schemas['StationOut'] & {
+  /** The station's own picture as a data: address, made small. */
+  picture?: string
+}
 type Mix = Schemas['MixOut']
 
 export const stationStore = createStoredValue<Station[]>('krill.local.stations', [])
@@ -118,8 +121,34 @@ function stationFrom(body: Schemas['StationIn'], old?: Station): Station {
     tier: null,
     online: null,
     now_playing: null,
-    custom_image: false,
+    picture: old?.picture,
+    custom_image: !!old?.picture,
   }
+}
+
+/** A JPEG or PNG made small enough to keep a few hundred of them in the app's storage. */
+async function smallPicture(base64: string): Promise<string> {
+  const mime = base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' // how every PNG starts
+  try {
+    const im = await createImageBitmap(await (await dataResponse(`data:${mime};base64,${base64}`)).blob())
+    const scale = Math.min(1, 256 / Math.max(im.width, im.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(im.width * scale))
+    canvas.height = Math.max(1, Math.round(im.height * scale))
+    canvas.getContext('2d')?.drawImage(im, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL(mime, 0.85)
+  } catch {
+    throw new Refused(422, 'That file is not a readable image.')
+  }
+}
+
+/** A data: address as an answer (the pages' rules let nothing fetch one). */
+function dataResponse(url: string): Response {
+  const [head, data] = url.split(',')
+  return new Response(
+    Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+    { headers: { 'Content-Type': head.slice('data:'.length).split(';')[0] } },
+  )
 }
 
 export function sourceOf(url: string): Mix['source'] {
@@ -233,7 +262,8 @@ async function importStatic(zip: Uint8Array<ArrayBuffer>): Promise<Schemas['Stat
     mixes_skipped: m.n.skipped,
     terms_added: Math.max(0, known() - before),
     images_stored: 0,
-    // Only a picture's web address is kept here, so one that was a file on the phone is not.
+    // shortcut: an import keeps only a picture's web address, so one that was a file on the phone is
+    // not kept. Pass backup.pictures through smallPicture if people miss them.
     images_not_kept: backup.stations.filter(
       (r) => backup.pictures.has(String(r.id)) && !stationFields(r).image_url,
     ).length,
@@ -453,6 +483,28 @@ const ROUTES: Record<string, Handler> = {
     return { url: s.stream_url, cast_url: s.stream_url, expires_at: '9999-12-31T00:00:00Z' }
   },
   'GET /api/radio/stations/:id/now-playing': () => ({ title: null }),
+  'GET /api/radio/stations/:id/image': ({ id }) => {
+    const picture = stationStore.get().find((x) => x.id === id)?.picture
+    if (!picture) throw new Refused(404, 'This station has no image Krill can show.')
+    return dataResponse(picture)
+  },
+  'PUT /api/radio/stations/:id/image': async ({ id, body }) => {
+    const { image_base64 } = (await body()) as Schemas['StationImageIn']
+    const picture = await smallPicture(image_base64)
+    change(stationStore, id, (old) => ({ ...old, picture, custom_image: true }))
+  },
+  'DELETE /api/radio/stations/:id/image': ({ id }) => {
+    change(stationStore, id, (old) => ({ ...old, picture: undefined, custom_image: false }))
+  },
+  // Only stations have pictures here, and only Radio Browser lets a page search it for them.
+  'POST /api/pictures/search': async ({ body }) => {
+    const { query } = (await body()) as Schemas['SearchRequest']
+    const found = new Map<string, Schemas['ImageResult']>()
+    for (const { name, image_url: url } of await searchRadioBrowser(new URLSearchParams({ name: query })))
+      if (url && /^https?:/.test(url) && !found.has(url))
+        found.set(url, { url, thumb: url, title: name, source: 'Radio Browser' })
+    return [...found.values()]
+  },
   'GET /api/radio/search': ({ query }) => searchRadioBrowser(query),
   'POST /api/radio/import/static': async ({ bytes }) => importStatic(await bytes()),
   'GET /api/mixes': mixes,
@@ -495,6 +547,7 @@ export async function answer(request: Request): Promise<Response> {
     const body = () => request.json() as Promise<never>
     const bytes = async () => new Uint8Array(await request.arrayBuffer())
     const data = await handler({ id, key: last, query, body, bytes })
+    if (data instanceof Response) return data
     return data === undefined ? new Response(null, { status: 204 }) : Response.json(data)
   } catch (e) {
     const status = e instanceof Refused ? e.status : 500

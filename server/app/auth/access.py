@@ -33,6 +33,7 @@ _READ = re.compile(
     r"|(albums|artists|tracks)/query|tracks/(values|similar)|albums/\d+/rating|library/album-flags"
     r"|tracks/\d+/(personal|stream)|transcode/decisions"
     r"|radio/stations(/.*)?|mixes(/.*)?|vocab(/.*)?|soundcloud/.*"
+    r"|pictures/search"
     r"|scrobble/.*|subsonic/.*|assistant/.*"
     r")"
 )

@@ -36,7 +36,7 @@ export const findPictures = (kind: PictureKind, names: string[] | null) =>
 /** Look for a cover for every album without one, as a job that ends in a plan to review. */
 export const findCovers = () => call(api().POST('/api/library/find-covers'))
 
-export const searchImages = (kind: 'album' | PictureKind, query: string) =>
+export const searchImages = (kind: 'album' | 'station' | PictureKind, query: string) =>
   call(api().POST('/api/pictures/search', { body: { kind, query } }))
 
 /** An image search result's full image, fetched through the server. */

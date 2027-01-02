@@ -3025,9 +3025,17 @@ export interface paths {
      *     one at its image address, whatever kind that is.
      */
     get: operations["station_image"];
-    put?: never;
+    /**
+     * Set Station Image
+     * @description Give the station an image of its own (JPEG or PNG), shown instead of its image address.
+     */
+    put: operations["set_station_image"];
     post?: never;
-    delete?: never;
+    /**
+     * Delete Station Image
+     * @description Back to the image at the station's image address, if it has one.
+     */
+    delete: operations["delete_station_image"];
     options?: never;
     head?: never;
     patch?: never;
@@ -3429,7 +3437,7 @@ export interface paths {
     /**
      * Search Images
      * @description Pictures to choose from: album covers from Deezer and Apple Music, artist pictures from
-     *     Deezer, label logos and images from Wikidata.
+     *     Deezer, label logos and images from Wikidata, station logos from Radio Browser and Wikidata.
      */
     post: operations["search_images"];
     delete?: never;
@@ -5103,7 +5111,7 @@ export interface components {
     ImageResult: {
       /**
        * Url
-       * @description The full image, for GET /api/pictures/remote/image
+       * @description The full image, for GET /api/pictures/remote/image; a station's is used as its image address instead
        */
       url: string;
       /** Thumb */
@@ -6821,7 +6829,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "album" | "artist" | "label";
+      kind: "album" | "artist" | "label" | "station";
       /** Query */
       query: string;
     };
@@ -7210,6 +7218,14 @@ export interface components {
        * @description Why entries were skipped (first 50)
        */
       skipped: string[];
+    };
+    /** StationImageIn */
+    StationImageIn: {
+      /**
+       * Image Base64
+       * @description JPEG or PNG, at most 10 MB
+       */
+      image_base64: string;
     };
     /** StationIn */
     StationIn: {
@@ -13756,6 +13772,68 @@ export interface operations {
           "image/jpeg": unknown;
           "image/png": unknown;
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_station_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        station_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StationImageIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_station_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        station_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

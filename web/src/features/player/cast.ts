@@ -509,17 +509,12 @@ export function toggleCast() {
   else webEngine?.requestSession()
 }
 
-/** Plays a live stream on the connected Chromecast; false when not casting. */
+/** Plays a live stream on the connected Chromecast; false when not casting. Not on Android, where the
+ * phone's player does it. */
 export async function castLive(live: LiveMedia): Promise<boolean> {
-  if (isNative()) {
-    if (castState.state !== 'connected') return false
-    await KrillPlayer.castStream(live)
-    return true
-  }
   return (await webEngine?.loadLive(live)) ?? false
 }
 
 export function stopLive() {
-  if (isNative()) void KrillPlayer.stop()
-  else webEngine?.stopLive()
+  webEngine?.stopLive()
 }

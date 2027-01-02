@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Krill",
-    "version": "0.8.1"
+    "version": "0.9.0"
   },
   "paths": {
     "/api/health": {
@@ -8250,6 +8250,90 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": ["radio"],
+        "summary": "Set Station Image",
+        "description": "Give the station an image of its own (JPEG or PNG), shown instead of its image address.",
+        "operationId": "set_station_image",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationImageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["radio"],
+        "summary": "Delete Station Image",
+        "description": "Back to the image at the station's image address, if it has one.",
+        "operationId": "delete_station_image",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/radio/stations/{station_id}/play": {
@@ -9341,7 +9425,7 @@
       "post": {
         "tags": ["pictures"],
         "summary": "Search Images",
-        "description": "Pictures to choose from: album covers from Deezer and Apple Music, artist pictures from\nDeezer, label logos and images from Wikidata.",
+        "description": "Pictures to choose from: album covers from Deezer and Apple Music, artist pictures from\nDeezer, label logos and images from Wikidata, station logos from Radio Browser and Wikidata.",
         "operationId": "search_images",
         "requestBody": {
           "content": {
@@ -13706,7 +13790,7 @@
           "url": {
             "type": "string",
             "title": "Url",
-            "description": "The full image, for GET /api/pictures/remote/image"
+            "description": "The full image, for GET /api/pictures/remote/image; a station's is used as its image address instead"
           },
           "thumb": {
             "type": "string",
@@ -17768,7 +17852,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["album", "artist", "label"],
+            "enum": ["album", "artist", "label", "station"],
             "title": "Kind"
           },
           "query": {
@@ -18692,6 +18776,19 @@
           "skipped"
         ],
         "title": "StaticImportOut"
+      },
+      "StationImageIn": {
+        "properties": {
+          "image_base64": {
+            "type": "string",
+            "maxLength": 13981017,
+            "title": "Image Base64",
+            "description": "JPEG or PNG, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": ["image_base64"],
+        "title": "StationImageIn"
       },
       "StationIn": {
         "properties": {

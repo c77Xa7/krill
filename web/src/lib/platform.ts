@@ -118,6 +118,12 @@ export interface NativeCast {
   device: string | null
 }
 
+/** The station in the phone's player; `id` is null without one. */
+export interface NativeRadio {
+  id: number | null
+  status: 'loading' | 'playing' | 'paused' | 'error'
+}
+
 export interface KrillPlayerPlugin {
   getSession(): Promise<NativeSession>
   setSession(session: NativeSession): Promise<void>
@@ -191,22 +197,28 @@ export interface KrillPlayerPlugin {
   getKept(): Promise<{ downloads: number; changes: number }>
   /** Before going to another server: stops playing and removes all of that. */
   leaveServer(): Promise<void>
-  /** Chromecast (decision 141): the Cast state, the device picker, and a live stream (radio). */
+  /** Chromecast (decision 141): the Cast state and the device picker. */
   getCast(): Promise<NativeCast>
   showCastDialog(): Promise<void>
-  castStream(options: {
-    url: string
-    title: string
-    subtitle: string | null
+  /** Radio, in the phone's player like tracks, and on a Chromecast while one is connected. */
+  playStation(options: {
+    id: number
+    name: string
+    title: string | null
+    hasImage: boolean
+    /** Its picture's own address, for a Chromecast. */
     image: string | null
     contentType: string
-  }): Promise<void>
+  }): Promise<NativeRadio>
+  stopStation(): Promise<void>
+  getRadio(): Promise<NativeRadio>
   addListener(event: 'engine', handler: (e: EngineEvent) => void): Promise<PluginListenerHandle>
   addListener(event: 'network', handler: (e: NativeNetwork) => void): Promise<PluginListenerHandle>
   addListener(event: 'downloads', handler: () => void): Promise<PluginListenerHandle>
   addListener(event: 'pending', handler: (e: { count: number }) => void): Promise<PluginListenerHandle>
   addListener(event: 'bitPerfect', handler: (e: BitPerfect) => void): Promise<PluginListenerHandle>
   addListener(event: 'cast', handler: (e: NativeCast) => void): Promise<PluginListenerHandle>
+  addListener(event: 'radio', handler: (e: NativeRadio) => void): Promise<PluginListenerHandle>
   /** Text shared to Krill from another app; one shared before anything listens waits for it. */
   addListener(event: 'shared', handler: (e: { text: string }) => void): Promise<PluginListenerHandle>
 }

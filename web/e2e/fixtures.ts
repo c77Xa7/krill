@@ -64,7 +64,10 @@ export async function axe(page: Page) {
 export { expect }
 
 /** Opens Filter, Sort, Grid options or Columns from the header's View menu. */
-export async function openView(page: Page, item: 'Filter' | 'Sort' | 'Grid options' | 'Columns') {
+export async function openView(
+  page: Page,
+  item: 'Filter' | 'Sort' | 'Grid options' | 'List options' | 'Columns',
+) {
   await page.getByRole('button', { name: /^View options/ }).click()
   await page.getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }

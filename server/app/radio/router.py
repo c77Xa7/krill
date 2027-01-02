@@ -25,7 +25,7 @@ from sqlalchemy.dialects.postgresql import array
 from app.auth.deps import CurrentAuth, DbSession
 from app.config import get_settings
 from app.db import get_sessionmaker
-from app.library import batch, plans
+from app.library import batch, pictures, plans
 from app.library.models import Track
 from app.library.plans_api import PlanOut, plan_out
 from app.radio import images, net, vocab
@@ -438,6 +438,29 @@ async def station_image(station_id: int, db: DbSession, auth: CurrentAuth) -> Fi
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This station has no image Krill can show.")
     return FileResponse(path, headers={"Cache-Control": "private, no-cache"})
+
+
+class StationImageIn(BaseModel):
+    image_base64: str = Field(
+        max_length=(plans.MAX_IMAGE_BYTES * 4) // 3 + 4, description="JPEG or PNG, at most 10 MB"
+    )
+
+
+@router.put("/api/radio/stations/{station_id}/image", status_code=status.HTTP_204_NO_CONTENT)
+async def set_station_image(
+    station_id: int, body: StationImageIn, db: DbSession, auth: CurrentAuth
+) -> None:
+    """Give the station an image of its own (JPEG or PNG), shown instead of its image address."""
+    await _station(db, auth[0].id, station_id)
+    data, mime = pictures.uploaded(body.image_base64)
+    images.save(station_id, pictures.shrink(data, mime)[0])
+
+
+@router.delete("/api/radio/stations/{station_id}/image", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_station_image(station_id: int, db: DbSession, auth: CurrentAuth) -> None:
+    """Back to the image at the station's image address, if it has one."""
+    await _station(db, auth[0].id, station_id)
+    images.remove(station_id)
 
 
 class StationPlay(BaseModel):

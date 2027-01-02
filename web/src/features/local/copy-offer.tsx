@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { plural } from '@/features/library/format'
-import { addMix, addStation, listMixes, listStations } from '@/features/radio/api'
+import { addMix, addStation, listMixes, listStations, setStationImage } from '@/features/radio/api'
 import { useLocal } from '@/lib/connection'
 import { toast } from '@/lib/toast'
 
@@ -16,7 +16,10 @@ export async function copyToServer(): Promise<{ stations: number; mixes: number 
   const links = new Set((await listMixes()).map((m) => m.url))
   const stations = stationStore.get().filter((s) => !streams.has(s.stream_url))
   const mixes = mixStore.get().filter((m) => !links.has(m.url))
-  for (const s of stations) await addStation(s)
+  for (const { picture, ...s } of stations) {
+    const added = await addStation(s)
+    if (picture) await setStationImage(added.id, picture.slice(picture.indexOf(',') + 1))
+  }
   for (const m of mixes) await addMix(m)
   return { stations: stations.length, mixes: mixes.length }
 }

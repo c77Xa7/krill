@@ -49,6 +49,10 @@ describe('textLines', () => {
     expect(
       values(textLines(shown([st({ inline: true }), st({ inline: true }), st()]), { a: 'A', b: 'B' })),
     ).toEqual([['A', 'B']])
+    expect(values(textLines(shown([st(), st(), st({ inline: true })]), { a: 'A', c: 'C' }))).toEqual([
+      ['A'],
+      ['C'],
+    ])
   })
 })
 

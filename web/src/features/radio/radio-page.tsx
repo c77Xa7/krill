@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { LayoutGrid, Map as MapIcon, Pause, Play, Plus } from 'lucide-react'
+import { LayoutGrid, List, Map as MapIcon, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from '@/lib/toast'
 
@@ -7,34 +7,26 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { BrowseHeader, Notice } from '@/features/browse/parts'
 import { deleteStation, listStations, updateStation, type Station } from '@/features/radio/api'
-import {
-  FavouriteButton,
-  GenrePills,
-  ItemMenu,
-  collectionTools,
-  matches,
-  noFilter,
-  type Filter,
-} from '@/features/radio/collection'
+import { GridFieldsButton } from '@/features/browse/view-controls'
+import { collectionTools, matches, noFilter, type Filter } from '@/features/radio/collection'
 import type { ListField } from '@/features/radio/filter'
-import { playRadio, radio, stop, useRadio } from '@/features/radio/radio-player'
+import { isOn, playRadio, radio, stop, useRadio } from '@/features/radio/radio-player'
 import { StationArt, StationDialog } from '@/features/radio/station-dialog'
 import { StationMap } from '@/features/radio/station-map'
+import {
+  STATION_FIELDS,
+  StationGrid,
+  StationList,
+  stationGridDisplay,
+  stationListDisplay,
+} from '@/features/radio/station-views'
 import { createStoredValue } from '@/lib/store'
 import { plural } from '@/features/library/format'
 import { cn } from '@/lib/utils'
 import { useSearchParamText } from '@/features/shell/page-toolbar'
 
-const viewStore = createStoredValue<'cards' | 'map'>('krill.radioView', 'cards')
-
-/** Popularity among your stations, from Radio Browser's click counts (1 is the least). */
-const TIERS: Record<number, [string, string]> = {
-  1: ['❄️', 'Rarely played'],
-  2: ['🧊', 'Quiet'],
-  3: ['😐', 'Average'],
-  4: ['🔥', 'Popular'],
-  5: ['🌋', 'Very popular'],
-}
+// 'cards' is the list: what it was called before there was a grid.
+const viewStore = createStoredValue<'cards' | 'grid' | 'map'>('krill.radioView', 'cards')
 
 const STATION_FILTERS: ListField<Station>[] = [
   { id: 'name', label: 'Name', kind: 'text', value: (s) => s.name },
@@ -81,6 +73,12 @@ export function RadioPage() {
   const { favourite, remove } = useStationMutations()
   const now = useRadio()
   const view = viewStore.use()
+  const View = view === 'grid' ? StationGrid : StationList
+  const on = {
+    onEdit: (station: Station) => setDialog({ station }),
+    onFavourite: (s: Station) => favourite.mutate(s),
+    onRemove: (s: Station) => remove.mutate(s),
+  }
   const shown = stations.data?.filter((s) =>
     matches(
       filter,
@@ -122,12 +120,26 @@ export function RadioPage() {
             size="sm"
             phoneIcons
             options={[
-              { value: 'cards', label: 'Cards', icon: <LayoutGrid aria-hidden="true" /> },
+              { value: 'cards', label: 'List', icon: <List aria-hidden="true" /> },
+              { value: 'grid', label: 'Grid', icon: <LayoutGrid aria-hidden="true" /> },
               { value: 'map', label: 'Map', icon: <MapIcon aria-hidden="true" /> },
             ]}
             value={view}
             onChange={(v) => viewStore.set(v)}
           />
+        }
+        grid={
+          view === 'map' ? undefined : (
+            <GridFieldsButton
+              key={view}
+              list={view === 'cards'}
+              store={view === 'cards' ? stationListDisplay : stationGridDisplay}
+              fields={STATION_FIELDS}
+              label={view === 'cards' ? 'List options' : 'Grid options'}
+              what="station"
+              sizeLabel="Logo size"
+            />
+          )
         }
       />
       <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-6', view === 'map' && 'flex flex-col')}>
@@ -167,7 +179,7 @@ export function RadioPage() {
               )}
               onSelect={(id) => {
                 const s = shown.find((x) => x.id === id)
-                if (s) void (now.station?.id === id ? stop() : playRadio(s))
+                if (s) void (isOn(now, id) ? stop() : playRadio(s))
               }}
             />
             <p className="text-[12px] text-muted-foreground">
@@ -181,93 +193,7 @@ export function RadioPage() {
             </p>
           </div>
         )}
-        {view === 'cards' && (
-          <ul aria-label="Stations" className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
-            {shown?.map((s) => {
-              const current = now.station?.id === s.id
-              const [emoji, tierName] = s.tier ? TIERS[s.tier] : []
-              return (
-                <li
-                  key={s.id}
-                  className={cn(
-                    'relative flex cursor-pointer flex-col gap-2 rounded-lg border-2 border-outline bg-surface-raised p-3',
-                    current && 'bg-accent',
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => (current ? stop() : void playRadio(s))}
-                      aria-label={current ? `Stop ${s.name}` : `Play ${s.name}`}
-                      // Its ::after covers the whole card: a click anywhere but the card's own
-                      // buttons plays or stops the station.
-                      className="group shrink-0 rounded-sm after:absolute after:inset-0 after:rounded-md after:content-['']"
-                    >
-                      <span className="relative block">
-                        <StationArt
-                          url={s.image_url}
-                          storedFor={s.custom_image ? s.id : null}
-                          className="size-16"
-                        />
-                        <span className="absolute inset-0 flex items-center justify-center rounded-sm bg-black/45 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
-                          {current ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-                        </span>
-                      </span>
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold" title={s.name}>
-                        {s.name}
-                      </p>
-                      <p className="truncate text-[12px] text-muted-foreground">
-                        {[s.country_code, s.codec, s.bitrate ? `${s.bitrate} kbps` : null]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold">
-                        {s.online != null && (
-                          <span
-                            className={cn(
-                              'rounded-full border-2 px-1.5 leading-4',
-                              s.online
-                                ? 'border-outline bg-primary text-primary-foreground'
-                                : 'border-outline/50 text-muted-foreground',
-                            )}
-                          >
-                            {s.online ? 'On air' : 'Off air'}
-                          </span>
-                        )}
-                        {emoji && (
-                          <span title={tierName} aria-label={tierName} role="img">
-                            {emoji}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="relative z-10 flex flex-col items-center">
-                      <FavouriteButton
-                        on={s.favourite ?? false}
-                        name={s.name}
-                        onToggle={() => favourite.mutate(s)}
-                      />
-                      <ItemMenu
-                        name={s.name}
-                        onEdit={() => setDialog({ station: s })}
-                        onDelete={() => remove.mutate(s)}
-                      />
-                    </div>
-                  </div>
-                  <GenrePills genres={s.genres ?? []} />
-                  {current && now.title && (
-                    <p className="truncate text-[12px]" title={now.title}>
-                      <span className="sr-only">Now playing: </span>
-                      {now.title}
-                    </p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        {view !== 'map' && shown && <View stations={shown} {...on} />}
       </div>
       {dialog && <StationDialog open onOpenChange={(o) => !o && setDialog(null)} station={dialog.station} />}
     </>

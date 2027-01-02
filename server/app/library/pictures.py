@@ -40,6 +40,7 @@ from app.library import folders, musicbrainz, personal, plans
 from app.library.grouping import VARIOUS, norm
 from app.library.models import Album, Artist, LibraryRoot, Picture, Track
 from app.library.schemas import JobOut
+from app.radio import net
 
 router = APIRouter(prefix="/api/pictures", tags=["pictures"])
 
@@ -431,12 +432,15 @@ IMAGE_HOSTS = ("dzcdn.net", "mzstatic.com", "wikimedia.org", "fanart.tv", "cover
 
 
 class SearchRequest(BaseModel):
-    kind: Literal["album", "artist", "label"]
+    kind: Literal["album", "artist", "label", "station"]
     query: str = Field(min_length=1, max_length=200)
 
 
 class ImageResult(BaseModel):
-    url: str = Field(description="The full image, for GET /api/pictures/remote/image")
+    url: str = Field(
+        description="The full image, for GET /api/pictures/remote/image; a station's is used as its "
+        "image address instead"
+    )
     thumb: str
     title: str
     source: str
@@ -518,10 +522,31 @@ async def _search_wikidata(http: httpx.AsyncClient, q: str) -> list[ImageResult]
     return out
 
 
+async def _search_radio_browser(q: str) -> list[ImageResult]:
+    """Logos of the stations with this name. They are on the stations' own sites, so they are not
+    fetched through remote_image: the one picked becomes the station's image address."""
+    params: dict[str, str | int] = {"name": q, "limit": 30, "hidebroken": "true",
+                                    "order": "clickcount", "reverse": "true"}  # fmt: skip
+    base = get_settings().radio_browser_url.rstrip("/")
+    async with net.client(10.0) as http:
+        r = await http.get(f"{base}/json/stations/search", params=params)
+        rows = r.json() if r.status_code == 200 else []
+    found: dict[str, ImageResult] = {}  # the same logo is often there once per stream
+    for row in rows:
+        url = str(row.get("favicon") or "").strip()
+        if url.startswith(("http://", "https://")) and len(url) <= 2000:
+            title = str(row.get("name") or "").strip()
+            found.setdefault(
+                url, ImageResult(url=url, thumb=url, title=title, source="Radio Browser")
+            )
+    return list(found.values())
+
+
 @router.post("/search")
 async def search_images(body: SearchRequest, auth: CurrentAuth, db: DbSession) -> list[ImageResult]:
     """Pictures to choose from: album covers from Deezer and Apple Music, artist pictures from
-    Deezer, label logos and images from Wikidata."""
+    Deezer, label logos and images from Wikidata, station logos from both Radio Browser and
+    Wikidata."""
     contact = str(await settings_service.get(db, "musicbrainz.contact") or "")
     try:
         async with _http(contact) as http:
@@ -533,6 +558,17 @@ async def search_images(body: SearchRequest, auth: CurrentAuth, db: DbSession) -
                 return [x for pair in both for x in pair if x is not None]
             if body.kind == "artist":
                 return await _search_deezer(http, "artist", body.query)
+            if body.kind == "station":
+                # Either may be down or know nothing of the station: show what the other has.
+                both = await asyncio.gather(
+                    _search_radio_browser(body.query),
+                    _search_wikidata(http, body.query),
+                    return_exceptions=True,
+                )
+                lists = [x for x in both if not isinstance(x, BaseException)]
+                if not lists:
+                    raise httpx.TransportError("no answer")
+                return [x for found in lists for x in found]
             return await _search_wikidata(http, body.query)
     except (httpx.HTTPError, ValueError) as e:
         raise HTTPException(

@@ -107,3 +107,30 @@ describe('new releases without a library', () => {
     expect(ask('limit=1').next_offset).toBe(1)
   })
 })
+
+describe('a station’s own picture, without a server', () => {
+  it('is kept small on the device through edits, and goes when it is removed', async () => {
+    const png = 'iVBORw0KGgo='
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ width: 1024, height: 512 }))
+    const draw = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: draw } as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(`data:image/png;base64,${png}`)
+    const api = getClient()
+    await api.POST('/api/radio/stations', { body: station })
+    const params = { path: { station_id: 1 } }
+    const put = await api.PUT('/api/radio/stations/{station_id}/image', {
+      params,
+      body: { image_base64: png },
+    })
+    expect(put.response.status).toBe(204)
+    expect(draw).toHaveBeenCalledWith(expect.anything(), 0, 0, 256, 128)
+    await api.PUT('/api/radio/stations/{station_id}', { params, body: { ...station, name: 'New name' } })
+    expect(stationStore.get()[0]).toMatchObject({ name: 'New name', custom_image: true })
+    const got = await api.GET('/api/radio/stations/{station_id}/image', { params, parseAs: 'blob' })
+    expect(got.response.headers.get('content-type')).toBe('image/png')
+    await api.DELETE('/api/radio/stations/{station_id}/image', { params })
+    expect(stationStore.get()[0].custom_image).toBe(false)
+    expect((await api.GET('/api/radio/stations/{station_id}/image', { params })).response.status).toBe(404)
+    vi.restoreAllMocks()
+  })
+})

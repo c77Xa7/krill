@@ -59,7 +59,15 @@ export type GridDisplay = {
   order: string[]
   fields: Record<string, FieldStyle>
 }
-export type GridField<T> = { id: string; label: string; value: (item: T) => string | null }
+export type GridField<T> = {
+  id: string
+  label: string
+  value: (item: T) => string | null
+  /** As pills, each of these is a pill of its own (a station's genres). */
+  tags?: (item: T) => string[]
+  /** What the value means, when it is only a symbol: its tooltip and its name for screen readers. */
+  title?: (item: T) => string | null
+}
 export type GridStore = ReturnType<typeof createStoredValue<GridDisplay>>
 
 export const GRID_SIZE = { min: 100, max: 320, step: 10 }
@@ -132,13 +140,18 @@ export function textLines<T>(
   item: T,
 ): { id: string; value: string; style: FieldStyle }[][] {
   const lines: { id: string; value: string; style: FieldStyle }[][] = []
+  let missing = false // the line before has nothing to say, so the next field starts it instead
   for (const { field, style } of shown) {
     if (style.place !== 'text') continue
     const value = field.value(item)
-    if (!value) continue
+    if (!value) {
+      if (!style.inline) missing = true
+      continue
+    }
     const last = lines[lines.length - 1]
-    if (style.inline && last) last.push({ id: field.id, value, style })
+    if (style.inline && last && !missing) last.push({ id: field.id, value, style })
     else lines.push([{ id: field.id, value, style }])
+    missing = false
   }
   return lines
 }
@@ -198,6 +211,54 @@ export const artistDisplay = createStoredValue<GridDisplay>('krill.artistGrid.v1
   fields: { name: text('l', true), album_count: text('m'), track_count: text('m', false, true) },
 })
 
+const fieldType = (st: FieldStyle) => cn(FONT_SIZES[st.font], st.bold && 'font-bold', st.italic && 'italic')
+
+/** A field as a pill, or one pill for each of its tags. */
+export function FieldPills<T>({
+  field,
+  style,
+  item,
+  size,
+}: {
+  field: GridField<T>
+  style: FieldStyle
+  item: T
+  size?: FontSize
+}) {
+  const value = field.value(item)
+  const title = field.title?.(item) ?? undefined
+  return (field.tags?.(item) ?? (value ? [value] : [])).map((v) => (
+    <span
+      key={v}
+      title={title}
+      {...(title && { role: 'img', 'aria-label': title })}
+      style={{ ...pillColors(style.color), zoom: PILL_ZOOM[pillSize(size)] }}
+      className={cn(
+        'max-w-full truncate rounded-full border-2 border-outline bg-surface px-2 py-px font-medium text-foreground',
+        fieldType({ ...style, font: pillSize(style.font) }),
+      )}
+    >
+      {v}
+    </span>
+  ))
+}
+
+/** The text lines of an item (textLines), all but the lead field in grey. */
+export function FieldLines({ lines, lead }: { lines: ReturnType<typeof textLines>; lead?: string }) {
+  return lines.map((line) => (
+    <p key={line[0].id} className="truncate">
+      {line.map((part, i) => (
+        <Fragment key={part.id}>
+          {i > 0 && <span className="text-muted-foreground"> · </span>}
+          <span className={cn(fieldType(part.style), part.id !== lead && 'text-muted-foreground')}>
+            {part.value}
+          </span>
+        </Fragment>
+      ))}
+    </p>
+  ))
+}
+
 /** Up to two initials from a name ("The Band" gives "TB", "!!!" gives "?"). */
 export function initials(name: string): string {
   const letters = name
@@ -219,6 +280,7 @@ export function CoverGrid<T extends { id: number }>({
   store,
   label,
   href,
+  press,
   picture,
   onOpen,
   round = false,
@@ -236,7 +298,9 @@ export function CoverGrid<T extends { id: number }>({
   fields: GridField<T>[]
   store: GridStore
   label: string
-  href: (item: T) => string
+  href?: (item: T) => string
+  /** Instead of `href`: the tiles are buttons, called this, that only do `onOpen` (play a station). */
+  press?: (item: T) => string
   picture: (item: T, size: 256 | 512, className: string) => ReactNode
   onOpen?: (item: T) => void
   round?: boolean
@@ -269,7 +333,6 @@ export function CoverGrid<T extends { id: number }>({
   // With text under the pictures its own room parts the rows, so both gaps around it are the same.
   const hasText = shown.some((f) => f.style.place === 'text')
   const pills = shown.filter((f) => f.style.place === 'pill')
-  const type = (st: FieldStyle) => cn(FONT_SIZES[st.font], st.bold && 'font-bold', st.italic && 'italic')
   const grid = cn(
     'grid gap-x-[var(--grid-gap)] max-lg:grid-cols-[repeat(var(--grid-cols),minmax(0,1fr))]',
     !hasText && 'gap-y-[var(--grid-gap)]',
@@ -298,102 +361,95 @@ export function CoverGrid<T extends { id: number }>({
           ) : (
             el
           )
+        const tile = {
+          onClick: (e: MouseEvent<HTMLElement>) => {
+            const t = e.currentTarget.querySelector<HTMLElement>('[data-tile]')
+            if (t && isPhoneLayout()) flash(t, 0.93)
+            if (onItemClick?.(index, e)) e.preventDefault()
+            else onOpen?.(item)
+          },
+          className: cn('group block rounded-md pointer-coarse:select-none', round && 'text-center'),
+        }
+        const inside = (
+          <>
+            <div
+              data-tile=""
+              className="relative transition-transform group-hover:-translate-y-0.5 max-lg:duration-100 max-lg:group-active:scale-[0.96]"
+            >
+              {picture(
+                item,
+                d.size > 220 ? 512 : 256,
+                cn(
+                  'group- group-',
+                  round && 'rounded-full',
+                  isSelected && 'ring-4 ring-[var(--krill-accent)]',
+                ),
+              )}
+              {isSelected && (
+                <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] text-[var(--krill-accent-fg)]">
+                  <Check className="size-4" aria-hidden="true" />
+                  <span className="sr-only">Selected</span>
+                </span>
+              )}
+              {rank && (
+                <span className="absolute -top-3 -left-3 z-1 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] px-1 text-[13px] font-bold text-[var(--krill-accent-fg)] tabular-nums">
+                  <span className="sr-only">Rank </span>
+                  {rank(item, index)}
+                </span>
+              )}
+              {CORNERS.map((c) => {
+                const here = pills.filter((f) => f.style.corner === c && f.field.value(item))
+                return (
+                  (here.length > 0 || (c === 'br' && mark)) && (
+                    <div
+                      key={c}
+                      className={cn(
+                        'absolute flex max-w-[calc(100%-0.75rem)] flex-wrap items-center gap-1',
+                        CORNER_CLASS[c],
+                      )}
+                    >
+                      {here.map((f) => (
+                        <FieldPills key={f.field.id} {...f} item={item} size={d.pill} />
+                      ))}
+                      {c === 'br' && mark}
+                    </div>
+                  )
+                )
+              })}
+            </div>
+            {hasText && (
+              <div
+                style={{
+                  lineHeight: LINE_HEIGHT[d.lines ?? 'm'],
+                  ...textRoom(
+                    d.lines ?? 'm',
+                    lines[0]?.[0].style.font ?? 'm',
+                    lines.at(-1)?.[0].style.font ?? 'm',
+                  ),
+                }}
+              >
+                <FieldLines lines={lines} lead={lead} />
+              </div>
+            )}
+          </>
+        )
         return (
           <Li key={item.id} id={item.id} className="group/item relative min-w-0">
             {wrap(
-              <Link
-                to={href(item)}
-                {...(external && { target: '_blank', rel: 'noreferrer noopener' })}
-                onClick={(e) => {
-                  const tile = e.currentTarget.querySelector<HTMLElement>('[data-tile]')
-                  if (tile && isPhoneLayout()) flash(tile, 0.93)
-                  if (onItemClick?.(index, e)) e.preventDefault()
-                  else onOpen?.(item)
-                }}
-                className={cn('group block rounded-md pointer-coarse:select-none', round && 'text-center')}
-              >
-                <div
-                  data-tile=""
-                  className="relative transition-transform group-hover:-translate-y-0.5 max-lg:duration-100 max-lg:group-active:scale-[0.96]"
+              href ? (
+                <Link
+                  to={href(item)}
+                  {...(external && { target: '_blank', rel: 'noreferrer noopener' })}
+                  {...tile}
                 >
-                  {picture(
-                    item,
-                    d.size > 220 ? 512 : 256,
-                    cn(
-                      'group- group-',
-                      round && 'rounded-full',
-                      isSelected && 'ring-4 ring-[var(--krill-accent)]',
-                    ),
-                  )}
-                  {isSelected && (
-                    <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] text-[var(--krill-accent-fg)]">
-                      <Check className="size-4" aria-hidden="true" />
-                      <span className="sr-only">Selected</span>
-                    </span>
-                  )}
-                  {rank && (
-                    <span className="absolute -top-3 -left-3 z-1 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-outline bg-[var(--krill-accent)] px-1 text-[13px] font-bold text-[var(--krill-accent-fg)] tabular-nums">
-                      <span className="sr-only">Rank </span>
-                      {rank(item, index)}
-                    </span>
-                  )}
-                  {CORNERS.map((c) => {
-                    const here = pills.filter((f) => f.style.corner === c && f.field.value(item))
-                    return (
-                      (here.length > 0 || (c === 'br' && mark)) && (
-                        <div
-                          key={c}
-                          className={cn(
-                            'absolute flex max-w-[calc(100%-0.75rem)] flex-wrap items-center gap-1',
-                            CORNER_CLASS[c],
-                          )}
-                        >
-                          {here.map((f) => (
-                            <span
-                              key={f.field.id}
-                              style={{ ...pillColors(f.style.color), zoom: PILL_ZOOM[pillSize(d.pill)] }}
-                              className={cn(
-                                'max-w-full truncate rounded-full border-2 border-outline bg-surface px-2 py-px font-medium text-foreground',
-                                type({ ...f.style, font: pillSize(f.style.font) }),
-                              )}
-                            >
-                              {f.field.value(item)}
-                            </span>
-                          ))}
-                          {c === 'br' && mark}
-                        </div>
-                      )
-                    )
-                  })}
-                </div>
-                {hasText && (
-                  <div
-                    style={{
-                      lineHeight: LINE_HEIGHT[d.lines ?? 'm'],
-                      ...textRoom(
-                        d.lines ?? 'm',
-                        lines[0]?.[0].style.font ?? 'm',
-                        lines.at(-1)?.[0].style.font ?? 'm',
-                      ),
-                    }}
-                  >
-                    {lines.map((line) => (
-                      <p key={line[0].id} className="truncate">
-                        {line.map((part, i) => (
-                          <Fragment key={part.id}>
-                            {i > 0 && <span className="text-muted-foreground"> · </span>}
-                            <span
-                              className={cn(type(part.style), part.id !== lead && 'text-muted-foreground')}
-                            >
-                              {part.value}
-                            </span>
-                          </Fragment>
-                        ))}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </Link>,
+                  {inside}
+                </Link>
+              ) : (
+                <button type="button" {...tile} className={cn(tile.className, 'w-full text-left')}>
+                  <span className="sr-only">{press?.(item)}</span>
+                  {inside}
+                </button>
+              ),
             )}
           </Li>
         )

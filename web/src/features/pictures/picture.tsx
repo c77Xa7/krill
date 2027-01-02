@@ -152,14 +152,17 @@ export function ImageSearchDialog({
   what,
   onOpenChange,
   onPick,
+  onPickUrl,
 }: {
-  kind: 'album' | PictureKind
+  kind: 'album' | 'station' | PictureKind
   initialQuery: string
   /** What to ask Google Images for; defaults to the query. */
   googleText?: string
   what: ReactNode
   onOpenChange: (open: boolean) => void
   onPick: (image: Blob) => Promise<void>
+  /** Takes a result's address instead of the image itself (stations, whose logos may be anywhere). */
+  onPickUrl?: (url: string) => Promise<void>
 }) {
   const [text, setText] = useState(initialQuery)
   const [query, setQuery] = useState(initialQuery)
@@ -168,6 +171,8 @@ export function ImageSearchDialog({
   const ownUrl = useMemo(() => (own ? URL.createObjectURL(own) : null), [own])
   useEffect(() => () => void (ownUrl && URL.revokeObjectURL(ownUrl)), [ownUrl])
   const file = useRef<HTMLInputElement>(null)
+  // Logos on other sites come and go: a result that does not load is left out.
+  const [broken, setBroken] = useState<string[]>([])
   const results = useQuery({
     queryKey: ['image-search', kind, query],
     queryFn: () => searchImages(kind, query),
@@ -175,8 +180,10 @@ export function ImageSearchDialog({
     staleTime: 5 * 60_000,
     retry: false,
   })
+  const found = results.data?.filter((r) => !broken.includes(r.url))
   const use = useMutation({
     mutationFn: async () => {
+      if (!own && chosen && onPickUrl) return onPickUrl(chosen.url)
       const image = own ?? (chosen ? await fetchRemoteImage(chosen.url) : null)
       if (!image) throw new Error('Choose an image first.')
       await onPick(image)
@@ -243,11 +250,11 @@ export function ImageSearchDialog({
           <p className="text-muted-foreground">Searching…</p>
         ) : results.isError ? (
           <p className="text-destructive">{results.error.message}</p>
-        ) : !results.data?.length ? (
+        ) : !found?.length ? (
           <p className="text-muted-foreground">No images found. Try other words, or Google Images.</p>
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3" aria-label="Results">
-            {results.data.map((r) => (
+            {found.map((r) => (
               <li key={r.url}>
                 <button
                   type="button"
@@ -266,6 +273,10 @@ export function ImageSearchDialog({
                     src={r.thumb}
                     alt=""
                     referrerPolicy="no-referrer"
+                    onError={() => {
+                      setBroken((all) => [...all, r.url])
+                      if (chosen?.url === r.url) setChosen(null)
+                    }}
                     className="aspect-square w-full rounded-sm border-2 border-outline bg-surface-raised object-cover"
                     loading="lazy"
                   />

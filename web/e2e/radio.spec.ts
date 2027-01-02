@@ -20,7 +20,7 @@ test('add a station and a mix, filter them, and manage the shared genre list', a
   const stations = page.getByRole('list', { name: 'Stations' })
   const card = stations.getByRole('listitem').filter({ hasText: 'E2E FM' })
   await expect(card).toContainText('On air')
-  await expect(card.getByRole('list', { name: 'Genres' })).toHaveText('Deep house')
+  await expect(card.getByRole('group', { name: 'Genres' })).toHaveText('Deep house')
   // Playing, its card is highlighted: the grey text on it stays readable.
   await card.getByRole('button', { name: 'Play E2E FM', exact: true }).click()
   await expect(card).toHaveClass(/ bg-accent/)
@@ -100,9 +100,9 @@ test('add a station and a mix, filter them, and manage the shared genre list', a
   await page.keyboard.press('Escape')
 
   await page.goto('/radio')
-  await expect(page.getByRole('list', { name: 'Stations' }).getByRole('list', { name: 'Genres' })).toHaveText(
-    'Deep House',
-  )
+  await expect(
+    page.getByRole('list', { name: 'Stations' }).getByRole('group', { name: 'Genres' }),
+  ).toHaveText('Deep House')
 })
 
 // Decision 215: people move over from the STATIC radio app. Then the map: each pin is its logo.
@@ -145,11 +145,105 @@ test('bring in a STATIC backup, and play a station from its logo on the map', as
   const bar = page.getByRole('contentinfo', { name: 'Player' })
   await expect(bar).toContainText('<b>Moved</b> FM')
   expect(await axe(page)).toEqual([])
-  await page.getByRole('radio', { name: 'Cards' }).click()
+  await page.getByRole('radio', { name: 'List' }).click()
   for (const s of stations) {
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: `More for ${s.nameSource}` }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
     await expect(page.getByRole('button', { name: `Play ${s.nameSource}` })).toBeHidden()
   }
+})
+
+// Decision 246: a grid beside the list, each with its own choice of what it shows, and a picture of
+// the station's own from a file or from the image search.
+test('choose what stations show, and give one a picture', async ({ signedIn: page, request, token }) => {
+  const logo =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9v9H0z" fill="red"/></svg>'
+  await page.route('https://img.example/good.svg', (r) =>
+    r.fulfill({ contentType: 'image/svg+xml', body: logo }),
+  )
+  await page.route('https://img.example/gone.svg', (r) => r.fulfill({ status: 404 }))
+  const headers = { Authorization: `Bearer ${token}` }
+  const made = await request.post('/api/radio/stations', {
+    headers,
+    data: {
+      name: 'Grid FM',
+      stream_url: 'http://stream.example/grid',
+      genres: ['Jazz', 'Soul'],
+      always_live: true,
+      codec: 'AAC',
+      click_count: 5,
+    },
+  })
+  const { id } = (await made.json()) as { id: number }
+  await page.goto('/radio')
+  await expect(page.getByRole('radio', { name: 'List' })).toBeChecked()
+  const stations = page.getByRole('list', { name: 'Stations' })
+  const item = stations.getByRole('listitem').filter({ hasText: 'Grid FM' })
+  await expect(item.getByRole('group', { name: 'Genres' })).toHaveText('JazzSoul')
+
+  // The list: take the genres off. The grid keeps its own choice.
+  await openView(page, 'List options')
+  await page.getByRole('button', { name: 'Show on each station' }).click()
+  const genres = page.getByRole('radiogroup', { name: 'Genres', exact: true })
+  await genres.getByRole('radio', { name: 'Off' }).click()
+  await expect(page.getByRole('combobox', { name: 'On air corner' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(item).not.toContainText('Jazz')
+
+  await page.getByRole('radio', { name: 'Grid' }).click()
+  const tile = item.getByRole('button', { name: /^Play Grid FM/ })
+  await expect(tile).toHaveAccessibleName(/On air/)
+  await expect(item).toContainText('Jazz, Soul')
+  await openView(page, 'Grid options')
+  expect(await axe(page)).toEqual([])
+  await genres.getByRole('radio', { name: 'Pill' }).click()
+  await page.getByRole('combobox', { name: 'Genres corner' }).selectOption('Bottom right')
+  await page.getByRole('combobox', { name: 'Genres pill colour' }).selectOption('Accent')
+  await page.keyboard.press('Escape')
+  await expect(item.getByText('Soul', { exact: true })).toHaveCSS('border-radius', /px/)
+  expect(await axe(page)).toEqual([])
+  await tile.click()
+  await expect(item.getByRole('button', { name: /^Stop Grid FM/ })).toBeVisible()
+  await item.getByRole('button', { name: /^Stop Grid FM/ }).click()
+
+  // A picture from a file, then one from the image search, which takes the file's place.
+  const menu = async (name: string) => {
+    await tile.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Edit image' }).click()
+    await page.getByRole('menuitem', { name }).click()
+  }
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 8
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await menu('Add picture…')
+  await (
+    await chooser
+  ).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(item.locator('img')).toHaveAttribute('src', /^blob:/)
+
+  await page.route('**/api/pictures/search', (r) =>
+    r.fulfill({
+      json: ['gone', 'good'].map((n) => ({
+        url: `https://img.example/${n}.svg`,
+        thumb: `https://img.example/${n}.svg`,
+        title: n,
+        source: 'Radio Browser',
+      })),
+    }),
+  )
+  await menu('Image search…')
+  const search = page.getByRole('dialog', { name: 'Image Search' })
+  await expect(search.getByRole('listitem')).toHaveText([/good/]) // the logo that is gone is left out
+  await search.getByRole('button', { name: /good/ }).click()
+  expect(await axe(page)).toEqual([])
+  await search.getByRole('button', { name: 'Use this image' }).click()
+  await expect(search).toBeHidden()
+  await expect(item.locator('img')).toHaveAttribute('src', 'https://img.example/good.svg')
+  await menu('Remove picture')
+  await expect(item.locator('img')).toHaveCount(0)
+  await request.delete(`/api/radio/stations/${id}`, { headers })
 })

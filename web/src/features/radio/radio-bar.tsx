@@ -1,4 +1,4 @@
-import { Loader2, RotateCw, Shuffle, Square } from 'lucide-react'
+import { Loader2, Play, RotateCw, Shuffle, Square } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -14,7 +14,14 @@ export function RadioBar({ compact = false, extra }: { compact?: boolean; extra?
   const r = useRadio()
   if (!r.station) return null
   const s = r.station
-  const line = r.status === 'error' ? r.error : r.status === 'loading' ? 'Connecting…' : (r.title ?? s.name)
+  const line =
+    r.status === 'error'
+      ? r.error
+      : r.status === 'loading'
+        ? 'Connecting…'
+        : r.status === 'paused'
+          ? 'Paused'
+          : (r.title ?? s.name)
   return (
     <>
       <Link
@@ -71,8 +78,8 @@ export function RadioBar({ compact = false, extra }: { compact?: boolean; extra?
         </button>
         <button
           type="button"
-          aria-label="Stop radio"
-          onClick={stop}
+          aria-label={r.status === 'paused' ? 'Play radio' : 'Stop radio'}
+          onClick={() => (r.status === 'paused' ? void playRadio(s) : stop())}
           className={cn(
             'flex shrink-0 items-center justify-center rounded-full border-2 border-outline bg-primary text-primary-foreground press',
             compact ? 'size-11' : 'size-12',
@@ -80,6 +87,8 @@ export function RadioBar({ compact = false, extra }: { compact?: boolean; extra?
         >
           {r.status === 'loading' ? (
             <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+          ) : r.status === 'paused' ? (
+            <Play className="size-5" aria-hidden="true" />
           ) : (
             <Square className="size-4 fill-current" aria-hidden="true" />
           )}

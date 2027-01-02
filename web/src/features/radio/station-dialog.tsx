@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { toast } from '@/lib/toast'
 
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,7 @@ import {
 } from '@/features/radio/api'
 import { FormRow, GenresInput, TermInput } from '@/features/radio/fields'
 import { StationMap } from '@/features/radio/station-map'
+import { useObjectUrl } from '@/lib/object-url'
 import { cn } from '@/lib/utils'
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -192,7 +193,7 @@ export function StationArt({
   storedFor?: number | null
   className?: string
 }) {
-  const [broken, setBroken] = useState(false)
+  const [broken, setBroken] = useState<string | null>(null) // the address that did not load
   const stored = useQuery({
     queryKey: ['radio', 'image', storedFor],
     queryFn: ({ signal }) => fetchStationImage(storedFor as number, signal),
@@ -200,16 +201,15 @@ export function StationArt({
     staleTime: Infinity,
     retry: false,
   })
-  const blobUrl = useMemo(() => (stored.data ? URL.createObjectURL(stored.data) : null), [stored.data])
-  useEffect(() => () => void (blobUrl && URL.revokeObjectURL(blobUrl)), [blobUrl])
-  if (blobUrl) url = blobUrl
-  return url && !broken ? (
+  const blobUrl = useObjectUrl(stored.data)
+  const src = blobUrl ?? url
+  return src && src !== broken ? (
     <img
-      src={url}
+      src={src}
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
+      onError={() => setBroken(src)}
       className={cn('shrink-0 rounded-sm border-2 border-outline bg-surface object-cover', className)}
     />
   ) : (

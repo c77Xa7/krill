@@ -356,6 +356,7 @@ export function GridFieldsButton<T>({
   what,
   sizeLabel,
   issues = false,
+  list = false,
 }: {
   store: GridStore
   /** Offer the issue icon (albums). */
@@ -365,7 +366,9 @@ export function GridFieldsButton<T>({
   /** "album" or "artist", for "Show on each …". */
   what: string
   /** "Album art size" */
-  sizeLabel: string
+  sizeLabel?: string
+  /** For a list of cards (stations): no columns, picture size, spacing or corners. */
+  list?: boolean
 }) {
   const d = store.use()
   const fields = orderedFields(d, all)
@@ -389,67 +392,71 @@ export function GridFieldsButton<T>({
             {...panel.content}
           >
             <div className="mb-3 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3 text-[13px] font-semibold lg:hidden">
-                Columns
-                <Segmented
-                  label="Columns"
-                  options={PHONE_COLS.map((n) => ({ value: String(n), label: String(n) }))}
-                  value={String(d.cols ?? PHONE_COLS_DEFAULT)}
-                  onChange={(v) => store.set({ ...d, cols: Number(v) })}
-                  itemClassName="min-w-10"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3 text-[13px] font-semibold max-lg:hidden">
-                Columns
-                <Segmented
-                  label="Columns"
-                  options={[
-                    { value: 'auto', label: 'Auto' },
-                    ...DESK_COLS.map((n) => ({ value: String(n), label: String(n) })),
-                  ]}
-                  value={d.deskCols ? String(d.deskCols) : 'auto'}
-                  onChange={(v) => store.set({ ...d, deskCols: v === 'auto' ? undefined : Number(v) })}
-                  itemClassName="min-w-8 px-2"
-                />
-              </div>
-              {!d.deskCols && (
-                <label className="flex items-center justify-between gap-3 text-[13px] font-semibold max-lg:hidden">
-                  {sizeLabel}
-                  <input
-                    type="range"
-                    min={GRID_SIZE.min}
-                    max={GRID_SIZE.max}
-                    step={GRID_SIZE.step}
-                    value={d.size}
-                    onChange={(e) => store.set({ ...d, size: Number(e.target.value) })}
-                    className="w-40 accent-[var(--krill-accent)]"
-                  />
-                </label>
+              {!list && (
+                <>
+                  <div className="flex items-center justify-between gap-3 text-[13px] font-semibold lg:hidden">
+                    Columns
+                    <Segmented
+                      label="Columns"
+                      options={PHONE_COLS.map((n) => ({ value: String(n), label: String(n) }))}
+                      value={String(d.cols ?? PHONE_COLS_DEFAULT)}
+                      onChange={(v) => store.set({ ...d, cols: Number(v) })}
+                      itemClassName="min-w-10"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 text-[13px] font-semibold max-lg:hidden">
+                    Columns
+                    <Segmented
+                      label="Columns"
+                      options={[
+                        { value: 'auto', label: 'Auto' },
+                        ...DESK_COLS.map((n) => ({ value: String(n), label: String(n) })),
+                      ]}
+                      value={d.deskCols ? String(d.deskCols) : 'auto'}
+                      onChange={(v) => store.set({ ...d, deskCols: v === 'auto' ? undefined : Number(v) })}
+                      itemClassName="min-w-8 px-2"
+                    />
+                  </div>
+                  {!d.deskCols && (
+                    <label className="flex items-center justify-between gap-3 text-[13px] font-semibold max-lg:hidden">
+                      {sizeLabel}
+                      <input
+                        type="range"
+                        min={GRID_SIZE.min}
+                        max={GRID_SIZE.max}
+                        step={GRID_SIZE.step}
+                        value={d.size}
+                        onChange={(e) => store.set({ ...d, size: Number(e.target.value) })}
+                        className="w-40 accent-[var(--krill-accent)]"
+                      />
+                    </label>
+                  )}
+                  <Fold id="spacing" title="Spacing">
+                    <div className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+                      Between covers
+                      <Segmented
+                        label="Spacing"
+                        options={GRID_GAPS.map((n) => ({ value: String(n), label: String(n) }))}
+                        value={String(
+                          GRID_GAPS.reduce((a, b) => (Math.abs(b - d.gap) < Math.abs(a - d.gap) ? b : a)),
+                        )}
+                        onChange={(v) => store.set({ ...d, gap: Number(v) })}
+                        itemClassName="min-w-8 px-2"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+                      Text spacing
+                      <Segmented
+                        label="Text spacing"
+                        options={SPACINGS}
+                        value={d.lines ?? 'm'}
+                        onChange={(lines) => store.set({ ...d, lines })}
+                        itemClassName="min-w-9 px-2"
+                      />
+                    </div>
+                  </Fold>
+                </>
               )}
-              <Fold id="spacing" title="Spacing">
-                <div className="flex items-center justify-between gap-3 text-[13px] font-semibold">
-                  Between covers
-                  <Segmented
-                    label="Spacing"
-                    options={GRID_GAPS.map((n) => ({ value: String(n), label: String(n) }))}
-                    value={String(
-                      GRID_GAPS.reduce((a, b) => (Math.abs(b - d.gap) < Math.abs(a - d.gap) ? b : a)),
-                    )}
-                    onChange={(v) => store.set({ ...d, gap: Number(v) })}
-                    itemClassName="min-w-8 px-2"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3 text-[13px] font-semibold">
-                  Text spacing
-                  <Segmented
-                    label="Text spacing"
-                    options={SPACINGS}
-                    value={d.lines ?? 'm'}
-                    onChange={(lines) => store.set({ ...d, lines })}
-                    itemClassName="min-w-9 px-2"
-                  />
-                </div>
-              </Fold>
               {issues && (
                 <label className="flex min-h-9 items-center justify-between gap-3 text-[13px] font-semibold">
                   Issue icon
@@ -580,7 +587,7 @@ export function GridFieldsButton<T>({
                               )}
                             </>
                           )}
-                          {st.place === 'pill' && (
+                          {st.place === 'pill' && !list && (
                             <Select
                               size="sm"
                               className="max-w-28 min-w-0 flex-1 pr-0.5 pl-1.5 text-[12px] whitespace-nowrap"

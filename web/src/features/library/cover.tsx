@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Disc3 } from 'lucide-react'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 
 import { ApiError } from '@/features/auth/api'
 import { fetchArt, type ArtKind, type TrackRow } from '@/features/library/api'
+import { useObjectUrl } from '@/lib/object-url'
 import { cn } from '@/lib/utils'
 
 /** Album or track art, fetched with the bearer token and shown from an object URL. Without art it
@@ -34,17 +35,7 @@ export function Cover({
     placeholderData: () =>
       [512, 256, 96].map((s) => qc.getQueryData<Blob>(['art', kind, id, s])).find(Boolean),
   })
-  const url = useMemo(() => (art.data ? URL.createObjectURL(art.data) : null), [art.data])
-  // Let go a little later: React's development mode takes every effect down and up again once, and
-  // the picture is still shown then.
-  const leaving = useRef<{ url: string; timer: ReturnType<typeof setTimeout> } | null>(null)
-  useEffect(() => {
-    if (!url) return
-    if (leaving.current?.url === url) clearTimeout(leaving.current.timer)
-    return () => {
-      leaving.current = { url, timer: setTimeout(() => URL.revokeObjectURL(url), 1000) }
-    }
-  }, [url])
+  const url = useObjectUrl(art.data)
 
   return (
     <div

@@ -209,6 +209,13 @@ type ItemDialog =
   | { kind: 'find-tags'; albumId: number; artist: string; title: string; trackCount: number }
   | { kind: 'image-search'; target: 'album'; albumId: number; query: string; what: string }
   | { kind: 'image-search'; target: PictureKind; name: string; what: string }
+  | {
+      kind: 'station-image'
+      name: string
+      what: string
+      save: (image: Blob) => Promise<void>
+      saveUrl: (url: string) => Promise<void>
+    }
   | { kind: 'tag-editor'; trackId: number }
   | { kind: 'track-info'; trackId: number }
   | { kind: 'rate'; target: RateTarget }
@@ -258,6 +265,18 @@ export function ItemDialogs() {
   if (d?.kind === 'auto-dj') return <AutoDjDialog onClose={itemDialog.close} />
   if (d?.kind === 'paste-image')
     return <PasteImageDialog what={d.what} save={(image) => d.save(qc, image)} onClose={itemDialog.close} />
+  if (d?.kind === 'station-image')
+    return (
+      <ImageSearchDialog
+        kind="station"
+        initialQuery={d.name}
+        googleText={`${d.name} radio station logo`}
+        what={d.what}
+        onOpenChange={onOpenChange}
+        onPick={d.save}
+        onPickUrl={d.saveUrl}
+      />
+    )
   if (d?.kind === 'image-search')
     return d.target === 'album' ? (
       <ImageSearchDialog

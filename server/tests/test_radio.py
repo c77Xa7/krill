@@ -1,5 +1,6 @@
 """Radio stations, mixes and the shared vocabularies (PROJECT.md 6.14)."""
 
+import base64
 import io
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ from PIL import Image
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.library import musicbrainz
 from app.library.audio_hash import audio_hash
 from app.library.models import Track
@@ -524,3 +526,50 @@ async def test_a_stations_icon_is_served_as_png(
     upstream["https://img.example/page"] = httpx.Response(200, content=b"<svg/>")
     assert (await authed.get(await station("page"))).status_code == 404
     assert (await authed.get(await station("missing"))).status_code == 404
+
+
+async def test_a_station_gets_a_picture_of_its_own(
+    authed: AsyncClient, upstream: dict[str, httpx.Response], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = await authed.post(
+        "/api/radio/stations", json={"name": "One", "stream_url": "http://s.example/one"}
+    )
+    station = f"/api/radio/stations/{r.json()['id']}"
+
+    async def custom() -> bool:
+        return (await authed.get("/api/radio/stations")).json()[0]["custom_image"]
+
+    def upload(kind: str) -> dict[str, str]:
+        out = io.BytesIO()
+        Image.new("RGB", (1200, 900), "red").save(out, kind)
+        return {"image_base64": base64.b64encode(out.getvalue()).decode()}
+
+    for kind in ("JPEG", "PNG"):  # the second takes the first one's place
+        assert (await authed.put(f"{station}/image", json=upload(kind))).status_code == 204
+        r = await authed.get(f"{station}/image")
+        assert r.headers["content-type"] == f"image/{kind.lower()}"
+        assert Image.open(io.BytesIO(r.content)).size == (600, 450)
+    assert await custom() is True
+    bad = {"image_base64": base64.b64encode(b"<svg/>").decode()}
+    assert (await authed.put(f"{station}/image", json=bad)).status_code == 422
+    assert (await authed.put("/api/radio/stations/0/image", json=upload("PNG"))).status_code == 404
+    assert (await authed.delete(f"{station}/image")).status_code == 204
+    assert await custom() is False
+
+    # Image search: the logos Radio Browser knows, each once, though Wikidata does not answer.
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(musicbrainz, "transport_factory", lambda: httpx.MockTransport(down))
+    base = get_settings().radio_browser_url.rstrip("/")
+    upstream[f"{base}/json/stations/search"] = httpx.Response(
+        200,
+        json=[
+            {"name": "One", "favicon": "https://img.example/one.png"},
+            {"name": "One (mp3)", "favicon": "https://img.example/one.png"},
+            {"name": "No logo", "favicon": ""},
+            {"name": "Odd", "favicon": "javascript:alert(1)"},
+        ],
+    )
+    r = await authed.post("/api/pictures/search", json={"kind": "station", "query": "One"})
+    assert [(x["title"], x["url"]) for x in r.json()] == [("One", "https://img.example/one.png")]

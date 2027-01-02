@@ -34,6 +34,13 @@ export async function fetchStationImage(id: number, signal?: AbortSignal): Promi
   if (!res.response.ok || !(res.data instanceof Blob)) throw new Error('No image')
   return res.data
 }
+/** An image of the station's own, shown instead of the one at its image address. */
+export const setStationImage = (id: number, imageBase64: string) =>
+  call(
+    api().PUT('/api/radio/stations/{station_id}/image', { ...sid(id), body: { image_base64: imageBase64 } }),
+  )
+export const deleteStationImage = (id: number) =>
+  call(api().DELETE('/api/radio/stations/{station_id}/image', sid(id)))
 export const searchRadioBrowser = (q: { name?: string; tag?: string }) =>
   call(api().GET('/api/radio/search', { params: { query: q } }))
 

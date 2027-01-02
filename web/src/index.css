@@ -1207,6 +1207,12 @@ html[data-look='lively'] {
   & .border-b-2 {
     border-bottom-width: 3px;
   }
+  /* Phones: a header that floats over the page has no line under it, here too. */
+  @media (width < 64rem) {
+    & .max-lg\:border-b-0 {
+      border-bottom-width: 0;
+    }
+  }
   & .border-t-2 {
     border-top-width: 3px;
   }

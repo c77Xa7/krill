@@ -24,8 +24,9 @@ function fire() {
   sleepAt.set(null)
   // After a reload: this one ran out while the page was away.
   if (at === null || Date.now() - at > 60_000) return
-  stopRadio() // the page itself plays stations, also on a phone
-  if (!isNative()) player.pause()
+  if (isNative()) return // the phone's player has paused, a station too
+  stopRadio()
+  player.pause()
 }
 
 /** Pause in so many minutes, when this track ends, or not at all. */

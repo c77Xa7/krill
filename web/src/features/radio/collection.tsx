@@ -1,13 +1,7 @@
-import { MoreHorizontal, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/menu'
 import { FilterButton } from '@/features/browse/view-controls'
 import type { FilterGroup } from '@/features/library/api'
 import { passes, type ListField } from '@/features/radio/filter'
@@ -95,42 +89,5 @@ export function FavouriteButton({
     >
       <Star className={cn('size-4', on && 'fill-current text-primary')} aria-hidden="true" />
     </Button>
-  )
-}
-
-export function ItemMenu({
-  name,
-  onEdit,
-  onDelete,
-}: {
-  name: string
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`More for ${name}`}>
-          <MoreHorizontal className="size-4" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuItem onSelect={onEdit}>Edit…</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onDelete}>Delete</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-export function GenrePills({ genres }: { genres: string[] }) {
-  if (!genres.length) return null
-  return (
-    <ul aria-label="Genres" className="flex flex-wrap gap-1">
-      {genres.map((g) => (
-        <li key={g} className="rounded-full border-2 border-outline px-1.5 text-[11px] leading-4">
-          {g}
-        </li>
-      ))}
-    </ul>
   )
 }

@@ -6,6 +6,21 @@ the Android, Windows and Linux apps. How to cut a release: [docs/releasing.md](d
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-02
+
+### Added
+- Radio has a third view, Grid, beside the List (still the default) and the Map: large logos, as in Albums.
+- Choose what stations show, in the list and in the grid separately: on air, off air, genres, popularity, country, codec,
+  bitrate and more, as text or as a pill, with its colour, size and, in the grid, its corner. It is in View options.
+- A station's picture can come from a file, the clipboard or an image search (Radio Browser and Wikidata): Edit image in
+  its menu, which a right-click or touch and hold on the station opens too.
+
+### Fixed
+- Android: radio no longer stops when the phone locks. It now plays in the same player as your music, so it also has
+  the notification and the lock screen buttons.
+- The Lively style no longer draws a line under the view switch on phones.
+- A station's logo that could not be loaded kept its place after the station got a new address for it.
+
 ## [0.9.0] - 2027-01-01
 
 ### Added
